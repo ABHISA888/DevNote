@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { inviteService } from '../../services/api/inviteService';
+import { projectService } from '../../services/api/projectService';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 
 export default function InvitePage() {
-  const { token } = useParams();
+  const { inviteToken } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   
@@ -18,8 +18,8 @@ export default function InvitePage() {
   useEffect(() => {
     const verifyToken = async () => {
       try {
-        const response = await inviteService.verifyInvite(token);
-        setInviteData(response.data); // { projectId, project, invitedBy, role, email }
+        const response = await projectService.getWorkspaceByInviteToken(inviteToken);
+        setInviteData(response.data); // { name, description, owner }
       } catch (err) {
         setError(err.response?.data?.message || 'Invalid or expired invitation link.');
       } finally {
@@ -28,30 +28,24 @@ export default function InvitePage() {
     };
 
     verifyToken();
-  }, [token]);
+  }, [inviteToken]);
 
   const handleAccept = async () => {
     if (!user) {
-      toast.error('You must be logged in to accept this invitation.');
+      toast.error('You must be logged in to join this workspace.');
       // Pass the redirect URL so they return here after login
-      navigate(`/login?redirect=/invite/${token}`);
-      return;
-    }
-
-    // Verify if the logged in user matches the invited email
-    if (user.email.toLowerCase() !== inviteData.email.toLowerCase()) {
-      toast.error(`This invitation was sent to ${inviteData.email}, but you are logged in as ${user.email}.`);
+      navigate(`/login?redirect=/workspace/invite/${inviteToken}`);
       return;
     }
 
     setAccepting(true);
     try {
-      const response = await inviteService.acceptInvite(token);
-      toast.success('Invitation accepted successfully!');
+      const response = await projectService.joinWorkspace(inviteToken);
+      toast.success('Successfully joined the workspace!');
       navigate(`/project/${response.data.projectId}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to accept invitation.');
-      setError(err.response?.data?.message || 'Failed to accept invitation.');
+      toast.error(err.response?.data?.message || 'Failed to join workspace.');
+      setError(err.response?.data?.message || 'Failed to join workspace.');
     } finally {
       setAccepting(false);
     }
@@ -94,22 +88,17 @@ export default function InvitePage() {
           </svg>
         </div>
         
-        <h1 className="mb-2 text-2xl font-bold text-slate-800">You're Invited!</h1>
+        <h1 className="mb-2 text-2xl font-bold text-slate-800">Join Workspace</h1>
         <p className="text-slate-600 mb-6">
-          <span className="font-semibold text-slate-900">{inviteData?.invitedBy}</span> has invited you to collaborate on <span className="font-semibold text-slate-900">{inviteData?.project}</span> as a <span className="capitalize font-semibold">{inviteData?.role}</span>.
+          You've been invited by <span className="font-semibold text-slate-900">{inviteData?.owner}</span> to collaborate on <span className="font-semibold text-slate-900">{inviteData?.name}</span>.
         </p>
 
-        {!user ? (
+        {!user && (
           <div className="mb-6 rounded-lg bg-yellow-50 p-4 text-sm text-yellow-800 text-left border border-yellow-200">
             <p className="font-semibold mb-1">Login Required</p>
-            <p>You must log in to accept this invitation. We'll bring you right back here after you log in.</p>
+            <p>You must log in to join this workspace. We'll bring you right back here after you log in.</p>
           </div>
-        ) : user.email.toLowerCase() !== inviteData?.email.toLowerCase() ? (
-          <div className="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-800 text-left border border-red-200">
-            <p className="font-semibold mb-1">Account Mismatch</p>
-            <p>This invite was sent to <strong>{inviteData?.email}</strong>, but you are currently logged in as <strong>{user.email}</strong>. Please switch accounts.</p>
-          </div>
-        ) : null}
+        )}
 
         <button
           onClick={handleAccept}
@@ -117,12 +106,8 @@ export default function InvitePage() {
           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-3 font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {accepting && <Loader2 size={18} className="animate-spin" />}
-          {accepting ? 'Accepting...' : 'Accept Invitation'}
+          {accepting ? 'Joining...' : 'Join Workspace'}
         </button>
-
-        <p className="mt-4 text-xs text-slate-400">
-          This invitation is tied to the email {inviteData?.email}.
-        </p>
 
         <style>{`
           @keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }

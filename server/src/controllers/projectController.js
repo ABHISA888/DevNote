@@ -2,6 +2,7 @@ const Project = require('../models/Project');
 const axios = require('axios');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
+const crypto = require('crypto');
 
 function parseGithubUrl(url) {
   if (!url) return null;
@@ -213,6 +214,9 @@ exports.createProject = async (req, res, next) => {
       }
     }
 
+    // Generate secure invite token
+    const inviteToken = crypto.randomBytes(16).toString('hex');
+
     // Instantiating the Project document using the data
     const newProject = new Project({
       name,
@@ -253,6 +257,7 @@ exports.createProject = async (req, res, next) => {
       latestCommitDate,
       latestCommitMessage,
       latestCommitSha,
+      inviteToken,
       owner: req.user._id // Automatically assign owner from authenticated user
     });
 
@@ -715,5 +720,131 @@ exports.getProjectReadme = async (req, res, next) => {
       success: false,
       message: 'Internal Server Error'
     });
+  }
+};
+
+/**
+ * @desc    Get the invite link for a workspace project
+ * @route   GET /api/workspace/project/:projectId/invite-link
+ * @access  Private
+ */
+exports.getWorkspaceInviteLink = async (req, res, next) => {
+  try {
+    const project = await Project.findById(req.params.projectId);
+    
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'Project not found' });
+    }
+
+    // Verify owner
+    if (project.owner.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not own this project' });
+    }
+
+    let generatedNewToken = false;
+    if (!project.inviteToken) {
+      project.inviteToken = crypto.randomBytes(16).toString('hex');
+      await project.save();
+      generatedNewToken = true;
+    }
+
+    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+    const inviteLink = `${clientUrl}/workspace/invite/${project.inviteToken}`;
+
+    console.log('Project ID:', project._id.toString());
+    console.log('Invite Token:', project.inviteToken);
+    console.log('Generated New Token?', generatedNewToken ? 'Yes' : 'No');
+    console.log('Returned URL:', inviteLink);
+
+    return res.status(200).json({
+      success: true,
+      inviteLink
+    });
+  } catch (error) {
+    console.error('Error getting invite link:', error.message);
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
+/**
+ * @desc    Get workspace details by invite token
+ * @route   GET /api/workspace/invite/:inviteToken
+ * @access  Private
+ */
+exports.getWorkspaceByInviteToken = async (req, res, next) => {
+  try {
+    const { inviteToken } = req.params;
+    
+    const project = await Project.findOne({ inviteToken }).populate('owner', 'name');
+    
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'Invalid or expired invitation link.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        name: project.name,
+        description: project.description,
+        owner: project.owner ? project.owner.name : 'Unknown Owner'
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching workspace by token:', error.message);
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
+/**
+ * @desc    Join a workspace using an invite token
+ * @route   POST /api/workspace/join/:inviteToken
+ * @access  Private
+ */
+exports.joinWorkspace = async (req, res, next) => {
+  try {
+    const { inviteToken } = req.params;
+    
+    const project = await Project.findOne({ inviteToken });
+    
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'Invalid or expired invitation link.' });
+    }
+
+    // Check if the user is already a member or the owner
+    if (project.owner.toString() === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'You are the owner of this project.' });
+    }
+
+    const existingMember = await TeamMember.findOne({
+      project: project._id,
+      user: req.user._id
+    });
+
+    if (existingMember) {
+      return res.status(400).json({ success: false, message: 'You are already a member of this project.' });
+    }
+
+    // Add user as a Viewer
+    await TeamMember.create({
+      project: project._id,
+      user: req.user._id,
+      githubUsername: req.user.name || req.user.email,
+      githubAvatar: req.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${req.user.email}`,
+      githubUrl: `https://github.com/${req.user.name || req.user.email}`,
+      displayName: req.user.name,
+      role: 'Viewer'
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Successfully joined the workspace.',
+      data: {
+        projectId: project._id
+      }
+    });
+
+  } catch (error) {
+    console.error('Error joining workspace:', error.message);
+    return res.status(500).json({ success: false, message: 'Internal Server Error' });
   }
 };

@@ -78,5 +78,21 @@ export const projectService = {
   getProjectReadme: async (id) => {
     const response = await api.get(`/projects/${id}/readme`);
     return response.data;
+  },
+
+
+  getInviteLink: async (id) => {
+    const response = await api.get(`/workspace/project/${id}/invite-link`);
+    return response.data;
+  },
+
+  joinWorkspace: async (inviteToken) => {
+    const response = await api.post(`/workspace/join/${inviteToken}`);
+    return response.data;
+  },
+
+  getWorkspaceByInviteToken: async (inviteToken) => {
+    const response = await api.get(`/workspace/invite/${inviteToken}`);
+    return response.data;
   }
 };

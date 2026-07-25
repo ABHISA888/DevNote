@@ -195,6 +195,11 @@ const ProjectSchema = new mongoose.Schema(
       ref: 'User',
       required: [true, 'Project owner is required'],
     },
+    inviteToken: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
   },
   {
     timestamps: true, // Auto-creates createdAt and updatedAt
