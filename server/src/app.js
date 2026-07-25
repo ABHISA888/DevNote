@@ -69,9 +69,7 @@ app.use(cookieParser());
 app.use(passport.initialize());
 
 
-const inviteRoutes = require('./routes/inviteRoutes');
-const inviteController = require('./controllers/inviteController');
-const { protect } = require('./middleware/authMiddleware');
+const workspaceRoutes = require('./routes/workspaceRoutes');
 
 // 3. API Routes Mount Points
 app.use('/api/auth', authRoutes);
@@ -81,8 +79,8 @@ app.use('/api/projects/:projectId/envvars', envVarRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/github', githubRoutes);
 
-// Standalone invitation endpoints (Accept, Verify)
-app.use('/api/invitations', inviteRoutes);
+// Workspace endpoints
+app.use('/api/workspace', workspaceRoutes);
 
 // Simple health check endpoint to check server availability
 app.get('/api/health', (req, res) => {

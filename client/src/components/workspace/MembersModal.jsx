@@ -1,20 +1,17 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Search, MoreVertical, Loader2 } from 'lucide-react';
+import { X, Search, MoreVertical, Loader2, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService } from '../../services/api/projectService';
-import { inviteService } from '../../services/api/inviteService';
 
 export default function MembersModal({ isOpen, onClose, projectId }) {
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSending, setIsSending] = useState(false);
+  
+  const [inviteLink, setInviteLink] = useState('');
+  const [isCopied, setIsCopied] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState('All Members');
-
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('viewer');
-  const [inviteMessage, setInviteMessage] = useState('');
 
   const fetchMembersAndInvites = useCallback(async () => {
     if (!projectId) return;
@@ -32,23 +29,24 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
         isInvite: false
       }));
 
-      // Fetch pending invites
-      const invitesRes = await inviteService.getPendingInvites(projectId);
-      const pendingInvites = invitesRes.data.map(inv => ({
-        id: inv._id,
-        name: inv.invitedEmail.split('@')[0], // Placeholder name
-        email: inv.invitedEmail,
-        role: inv.role,
-        status: inv.status.charAt(0).toUpperCase() + inv.status.slice(1), // Pending, Expired
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${inv.invitedEmail}&backgroundColor=slate`,
-        isInvite: true
-      }));
+      setMembers(activeMembers);
 
-      // Combine both
-      setMembers([...activeMembers, ...pendingInvites]);
+      // Fetch invite link
+      try {
+        const linkRes = await projectService.getInviteLink(projectId);
+        if (linkRes.success) {
+          setInviteLink(linkRes.inviteLink);
+        } else {
+          setInviteLink('Unable to load invite link');
+        }
+      } catch (linkError) {
+        console.error('Failed to fetch invite link:', linkError);
+        setInviteLink('Unable to load invite link');
+      }
     } catch (error) {
-      console.error('Failed to fetch members/invites:', error);
-      toast.error('Failed to load team members');
+      console.error('Failed to fetch members/invite link:', error);
+      toast.error('Failed to load team data');
+      setInviteLink('Unable to load invite link');
     } finally {
       setIsLoading(false);
     }
@@ -82,34 +80,15 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
     return matchesSearch && matchesFilter;
   });
 
-  const handleInvite = async () => {
-    if (!inviteEmail.trim()) {
-      toast.error('Email is required');
-      return;
-    }
-    
-    setIsSending(true);
+  const handleCopyLink = async () => {
+    if (!inviteLink) return;
     try {
-      await inviteService.sendInvite(projectId, {
-        email: inviteEmail,
-        role: inviteRole.toLowerCase(),
-        message: inviteMessage
-      });
-      
-      toast.success('Invitation sent successfully via email!');
-      
-      // Reset form
-      setInviteEmail('');
-      setInviteRole('viewer');
-      setInviteMessage('');
-      
-      // Refresh list
-      fetchMembersAndInvites();
-    } catch (error) {
-      console.error('Send Invite Error:', error);
-      toast.error(error.response?.data?.message || 'Failed to send invitation.');
-    } finally {
-      setIsSending(false);
+      await navigator.clipboard.writeText(inviteLink);
+      setIsCopied(true);
+      toast.success('Invite link copied successfully.');
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch (err) {
+      toast.error('Failed to copy link');
     }
   };
 
@@ -189,7 +168,6 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
                 <option value="Owner">Owner</option>
                 <option value="Editor">Editor</option>
                 <option value="Viewer">Viewer</option>
-                <option value="Pending">Pending</option>
               </select>
             </div>
 
@@ -254,66 +232,27 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
 
           {/* Section 2: Invite New Member */}
           <section className="rounded-xl border border-gray-100 bg-slate-50/50 p-5">
-            <h3 className="mb-4 text-sm font-bold text-slate-800">Invite New Member</h3>
+            <h3 className="mb-4 text-sm font-bold text-slate-800">Invite Members</h3>
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs font-bold text-slate-700">Email Address</label>
-                  <input
-                    id="inviteEmailInput"
-                    type="email"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="Enter email address..."
-                    disabled={isSending}
-                    className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100 disabled:opacity-50"
-                  />
-                </div>
-                <div className="sm:col-span-1">
-                  <label className="mb-1.5 block text-xs font-bold text-slate-700">Role</label>
-                  <select
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                    disabled={isSending}
-                    className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100 disabled:opacity-50"
-                  >
-                    <option value="viewer">Viewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="owner">Owner</option>
-                  </select>
-                </div>
-              </div>
-              
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-700">Message (Optional)</label>
-                <textarea
-                  value={inviteMessage}
-                  onChange={(e) => setInviteMessage(e.target.value)}
-                  placeholder="Write a welcome message..."
-                  rows="2"
-                  disabled={isSending}
-                  className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100 disabled:opacity-50"
-                ></textarea>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isSending}
-                  onClick={() => { setInviteEmail(''); setInviteMessage(''); }}
-                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleInvite}
-                  disabled={isSending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSending && <Loader2 size={14} className="animate-spin" />}
-                  {isSending ? 'Sending...' : 'Send Invitation'}
-                </button>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">Workspace Invite Link</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={inviteLink || 'Generating link...'}
+                    className="h-10 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-500 outline-none"
+                  />
+                  <button
+                    onClick={handleCopyLink}
+                    disabled={!inviteLink || inviteLink === 'Unable to load invite link'}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50"
+                  >
+                    {isCopied ? <Check size={16} /> : <Copy size={16} />}
+                    {isCopied ? 'Copied!' : 'Copy Link'}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Anyone with this link can request to join this workspace.</p>
               </div>
             </div>
           </section>

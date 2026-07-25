@@ -35,7 +35,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/contact" element={<ContactPage />} />
-      <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/workspace/invite/:inviteToken" element={<InvitePage />} />
 
       {/* ── Protected Route Group ── */}
       <Route element={<ProtectedRoute />}>
