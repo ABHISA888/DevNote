@@ -7,12 +7,13 @@ const {
   deleteEnvVar
 } = require('../controllers/envVarController');
 const { protect } = require('../middleware/authMiddleware');
+const { requireProjectRole } = require('../middleware/projectAccessMiddleware');
 
 router.use(protect);
 
 router.route('/')
-  .get(getEnvVars)
-  .post(createEnvVar);
+  .get(requireProjectRole('Viewer'), getEnvVars)
+  .post(requireProjectRole('Editor'), createEnvVar);
 
 router.route('/:envVarId')
   .patch(updateEnvVar)

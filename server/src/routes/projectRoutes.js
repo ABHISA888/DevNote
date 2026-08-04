@@ -19,6 +19,7 @@ const {
   removeTeamMember
 } = require('../controllers/teamController');
 const { protect } = require('../middleware/authMiddleware');
+const { requireProjectRole } = require('../middleware/projectAccessMiddleware');
 // 🎓 TEACHING MOMENT: Route Protection middleware
 // By mounting `protect` as a router-level middleware, we guarantee that all routes
 // defined in this file require a valid JWT token.
@@ -32,17 +33,17 @@ router.get('/github/repo', getGithubRepoInfo);
 
 router.post('/', createProject);
 router.get('/', getProjects);
-router.get('/:id', getProjectById);
-router.get('/:id/readme', getProjectReadme);
-router.put('/:id', updateProject);
-router.delete('/:id', deleteProject);
-router.patch('/:id/pin', pinProject);
-router.patch('/:id/favorite', favoriteProject);
+router.get('/:id', requireProjectRole('Viewer', 'id'), getProjectById);
+router.get('/:id/readme', requireProjectRole('Viewer', 'id'), getProjectReadme);
+router.put('/:id', requireProjectRole('Editor', 'id'), updateProject);
+router.delete('/:id', requireProjectRole('Owner', 'id'), deleteProject);
+router.patch('/:id/pin', requireProjectRole('Editor', 'id'), pinProject);
+router.patch('/:id/favorite', requireProjectRole('Editor', 'id'), favoriteProject);
 
 // Project team member routes
-router.get('/:projectId/team', getTeam);
-router.post('/:projectId/team', inviteTeamMember);
-router.put('/:projectId/team/:memberId', updateTeamMemberRole);
-router.delete('/:projectId/team/:memberId', removeTeamMember);
+router.get('/:projectId/team', requireProjectRole('Viewer'), getTeam);
+router.post('/:projectId/team', requireProjectRole('Owner'), inviteTeamMember);
+router.put('/:projectId/team/:memberId', requireProjectRole('Owner'), updateTeamMemberRole);
+router.delete('/:projectId/team/:memberId', requireProjectRole('Owner'), removeTeamMember);
 
 module.exports = router;

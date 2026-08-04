@@ -54,3 +54,24 @@ exports.protect = async (req, res, next) => {
     });
   }
 };
+
+// Invite previews are public, but can use the current session when present to
+// identify an existing member. Invalid/missing credentials intentionally do not
+// turn a preview into a 401; protected actions still use `protect`.
+exports.optionalProtect = async (req, res, next) => {
+  const authorization = req.headers.authorization;
+  const token = authorization?.startsWith('Bearer ')
+    ? authorization.split(' ')[1]
+    : req.cookies?.token;
+
+  if (!token) return next();
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = await User.findById(decoded.id);
+  } catch (error) {
+    // A stale client token must not prevent public invitation validation.
+    req.user = null;
+  }
+  return next();
+};

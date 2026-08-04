@@ -7,12 +7,13 @@ const {
   deleteNote
 } = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
+const { requireProjectRole } = require('../middleware/projectAccessMiddleware');
 
 router.use(protect);
 
 router.route('/')
-  .get(getNotes)
-  .post(createNote);
+  .get(requireProjectRole('Viewer'), getNotes)
+  .post(requireProjectRole('Editor'), createNote);
 
 router.route('/:noteId')
   .patch(updateNote)

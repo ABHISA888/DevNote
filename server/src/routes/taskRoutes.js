@@ -9,6 +9,7 @@ const {
   deleteTask,
 } = require('../controllers/taskController');
 const { protect } = require('../middleware/authMiddleware');
+const { requireProjectRole } = require('../middleware/projectAccessMiddleware');
 
 /**
  * 🎓 TEACHING MOMENT: Express Task Router & Route-Level Auth Guards
@@ -29,7 +30,7 @@ router.use(protect);
 
 router.get('/', getTasks);
 router.post('/', createTask);
-router.get('/project/:projectId', getProjectTasks);
+router.get('/project/:projectId', requireProjectRole('Viewer'), getProjectTasks);
 router.get('/:taskId', getTaskById);
 router.put('/:taskId', updateTask);
 router.delete('/:taskId', deleteTask);

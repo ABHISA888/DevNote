@@ -21,6 +21,10 @@ export default function InvitePage() {
       try {
         const response = await projectService.getWorkspaceByInviteToken(inviteToken);
         setInviteData(response.data); // { name, description, owner }
+        if (response.data?.isMember && response.data?.projectId) {
+          toast.success('You already belong to this workspace.');
+          navigate(`/project/${response.data.projectId}`, { replace: true });
+        }
       } catch (err) {
         setError(err.response?.data?.message || 'Invalid or expired invitation link.');
       } finally {
@@ -29,7 +33,7 @@ export default function InvitePage() {
     };
 
     verifyToken();
-  }, [inviteToken]);
+  }, [inviteToken, user, navigate]);
 
   const handleAccept = async () => {
     if (!user) {
