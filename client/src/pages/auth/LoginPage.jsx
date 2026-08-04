@@ -12,7 +12,17 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { login, googleLogin, getCurrentUser } = useAuth();
+  const { login, googleLogin, getCurrentUser, isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    // If the user is already authenticated (e.g. they visited /login while logged in)
+    // redirect them to their intended destination or dashboard.
+    if (isAuthenticated) {
+      const queryParams = new URLSearchParams(window.location.search);
+      const redirectUrl = queryParams.get('redirect') || '/dashboard';
+      navigate(redirectUrl, { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   useEffect(() => {
     const queryParams = new URLSearchParams(window.location.search);
@@ -30,7 +40,7 @@ export default function LoginPage() {
             });
             const redirectUrl = sessionStorage.getItem('redirectUrl') || '/dashboard';
             sessionStorage.removeItem('redirectUrl');
-            navigate(redirectUrl);
+            navigate(redirectUrl, { replace: true });
           } else {
             toast.error('Session verification failed.');
           }
