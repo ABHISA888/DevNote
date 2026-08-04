@@ -1,5 +1,6 @@
 const Note = require('../models/Note');
 const Project = require('../models/Project');
+const { checkProjectAccess } = require('../utils/roleHelper');
 
 // Get all notes for a project
 exports.getNotes = async (req, res, next) => {
@@ -12,6 +13,15 @@ exports.getNotes = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'Project not found'
+      });
+    }
+
+    // Verify Viewer role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Viewer');
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Forbidden: You do not have permission to view notes for this project',
       });
     }
 
@@ -41,6 +51,15 @@ exports.createNote = async (req, res, next) => {
       });
     }
 
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Editor');
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Forbidden: You do not have permission to create notes in this project',
+      });
+    }
+
     const note = new Note({
       project: projectId,
       title: title || '',
@@ -66,11 +85,20 @@ exports.updateNote = async (req, res, next) => {
     const { noteId } = req.params;
     const { title, content, isPinned, isArchived, tags } = req.body;
 
-    let note = await Note.findById(noteId);
+    let note = await Note.findById(noteId).populate('project');
     if (!note) {
       return res.status(404).json({
         success: false,
         message: 'Note not found'
+      });
+    }
+
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(note.project, req.user._id, 'Editor');
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Forbidden: You do not have permission to edit this note',
       });
     }
 
@@ -96,11 +124,20 @@ exports.deleteNote = async (req, res, next) => {
   try {
     const { noteId } = req.params;
 
-    const note = await Note.findById(noteId);
+    const note = await Note.findById(noteId).populate('project');
     if (!note) {
       return res.status(404).json({
         success: false,
         message: 'Note not found'
+      });
+    }
+
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(note.project, req.user._id, 'Editor');
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Forbidden: You do not have permission to delete this note',
       });
     }
 

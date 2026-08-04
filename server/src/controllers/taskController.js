@@ -1,6 +1,7 @@
 const Task = require('../models/Task');
 const Project = require('../models/Project');
 const mongoose = require('mongoose');
+const { checkProjectAccess } = require('../utils/roleHelper');
 
 /**
  * 🎓 TEACHING MOMENT: Express Async Controllers & Authorization Checks
@@ -138,9 +139,9 @@ exports.createTask = async (req, res, next) => {
       });
     }
 
-    // Authorization Check: Verify the logged-in user owns the project
-    const ownerId = getProjectOwnerId(parentProject);
-    if (!ownerId || ownerId !== req.user._id.toString()) {
+    // Authorization Check: Verify the logged-in user has Editor role
+    const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'Access Forbidden: You do not have permission to add tasks to this project.',
@@ -252,9 +253,9 @@ exports.getProjectTasks = async (req, res, next) => {
       });
     }
 
-    // Authorization Check
-    const ownerId = getProjectOwnerId(parentProject);
-    if (!ownerId || ownerId !== req.user._id.toString()) {
+    // Authorization Check: Viewer or higher
+    const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Viewer');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'Access Forbidden: You do not have permission to view tasks for this project.',
@@ -333,8 +334,9 @@ exports.getTaskById = async (req, res, next) => {
       });
     }
 
-    const ownerId = getProjectOwnerId(parentProject);
-    if (!ownerId || ownerId !== req.user._id.toString()) {
+    // Verify parent project permission: Viewer or higher
+    const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Viewer');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'Access Forbidden: You do not have permission to view this task.',
@@ -400,8 +402,9 @@ exports.updateTask = async (req, res, next) => {
       });
     }
 
-    const ownerId = getProjectOwnerId(parentProject);
-    if (!ownerId || ownerId !== req.user._id.toString()) {
+    // Verify parent project ownership: Editor or higher
+    const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'Access Forbidden: You do not have permission to update tasks for this project.',
@@ -506,8 +509,9 @@ exports.deleteTask = async (req, res, next) => {
       });
     }
 
-    const ownerId = getProjectOwnerId(parentProject);
-    if (!ownerId || ownerId !== req.user._id.toString()) {
+    // Verify parent project ownership: Editor or higher
+    const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'Access Forbidden: You do not have permission to delete tasks for this project.',

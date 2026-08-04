@@ -3,6 +3,8 @@ const axios = require('axios');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
 const crypto = require('crypto');
+const { checkProjectAccess } = require('../utils/roleHelper');
+
 
 function parseGithubUrl(url) {
   if (!url) return null;
@@ -340,7 +342,15 @@ exports.createProject = async (req, res, next) => {
  */
 exports.getProjects = async (req, res, next) => {
   try {
-    const projects = await Project.find({ owner: req.user._id }).sort({ createdAt: -1 });
+    const teamMemberships = await TeamMember.find({ user: req.user._id }).select('project');
+    const joinedProjectIds = teamMemberships.map(tm => tm.project);
+
+    const projects = await Project.find({
+      $or: [
+        { owner: req.user._id },
+        { _id: { $in: joinedProjectIds } }
+      ]
+    }).sort({ createdAt: -1 });
     
     return res.status(200).json({
       success: true,
@@ -372,12 +382,12 @@ exports.getProjectById = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    const ownerId = project.owner._id ? project.owner._id.toString() : project.owner.toString();
-    if (ownerId !== req.user._id.toString()) {
+    // Verify Viewer role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Viewer');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: You do not have permission to view this project',
       });
     }
 
@@ -417,11 +427,12 @@ exports.updateProject = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    if (project.owner.toString() !== req.user._id.toString()) {
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: You do not have permission to edit this project',
       });
     }
 
@@ -471,11 +482,12 @@ exports.deleteProject = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    if (project.owner.toString() !== req.user._id.toString()) {
+    // Verify Owner role (Only Owner can delete)
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Owner');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: Only the project owner can delete this project',
       });
     }
 
@@ -510,11 +522,12 @@ exports.pinProject = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    if (project.owner.toString() !== req.user._id.toString()) {
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: You do not have permission to pin this project',
       });
     }
 
@@ -551,11 +564,12 @@ exports.favoriteProject = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    if (project.owner.toString() !== req.user._id.toString()) {
+    // Verify Editor role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Editor');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: You do not have permission to favorite this project',
       });
     }
 
@@ -678,12 +692,12 @@ exports.getProjectReadme = async (req, res, next) => {
       });
     }
 
-    // Verify owner
-    const ownerId = project.owner._id ? project.owner._id.toString() : project.owner.toString();
-    if (ownerId !== req.user._id.toString()) {
+    // Verify Viewer role or higher
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Viewer');
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
-        message: 'Access Forbidden: You do not own this project',
+        message: 'Access Forbidden: You do not have permission to view this project',
       });
     }
 
@@ -736,9 +750,10 @@ exports.getWorkspaceInviteLink = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
 
-    // Verify owner
-    if (project.owner.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not own this project' });
+    // Verify Owner role (Only Owner can generate invite links)
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Owner');
+    if (!hasAccess) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: Only the owner can generate an invite link' });
     }
 
     let generatedNewToken = false;
