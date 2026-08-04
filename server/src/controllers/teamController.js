@@ -2,6 +2,7 @@ const axios = require('axios');
 const Project = require('../models/Project');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
+const { checkProjectAccess } = require('../utils/roleHelper');
 
 /**
  * @desc    Search GitHub Users
@@ -53,6 +54,11 @@ exports.getTeam = async (req, res) => {
         success: false,
         message: 'Project not found',
       });
+    }
+
+    const hasAccess = await checkProjectAccess(project, req.user._id, 'Viewer');
+    if (!hasAccess) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not have permission to view this team' });
     }
 
     // Find members
@@ -117,7 +123,7 @@ exports.inviteTeamMember = async (req, res) => {
     }
 
     // Only owner can add members
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!(await checkProjectAccess(project, req.user._id, 'Owner'))) {
       return res.status(403).json({
         success: false,
         message: 'Only the project owner can invite team members',
@@ -219,7 +225,7 @@ exports.updateTeamMemberRole = async (req, res) => {
     }
 
     // Only owner can modify roles
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!(await checkProjectAccess(project, req.user._id, 'Owner'))) {
       return res.status(403).json({
         success: false,
         message: 'Only the project owner can modify team roles',
@@ -279,7 +285,7 @@ exports.removeTeamMember = async (req, res) => {
     }
 
     // Only owner can remove members
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!(await checkProjectAccess(project, req.user._id, 'Owner'))) {
       return res.status(403).json({
         success: false,
         message: 'Only the project owner can remove team members',

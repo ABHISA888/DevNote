@@ -48,9 +48,12 @@ exports.getTasks = async (req, res, next) => {
         filter.project = req.query.projectId;
       }
     } else {
-      // Find projects owned by user to populate user's tasks
-      const userProjects = await Project.find({ owner: req.user._id }).select('_id');
-      const projectIds = userProjects.map((p) => p._id);
+      // Include workspaces the user joined, not only those they own.
+      const TeamMember = require('../models/TeamMember');
+      const memberships = await TeamMember.find({ user: req.user._id }).select('project');
+      const projectIds = memberships.map((membership) => membership.project);
+      const ownedProjects = await Project.find({ owner: req.user._id }).select('_id');
+      projectIds.push(...ownedProjects.map((project) => project._id));
       filter.$or = [{ user: req.user._id }, { project: { $in: projectIds } }];
     }
 

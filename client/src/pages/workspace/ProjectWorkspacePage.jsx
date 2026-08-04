@@ -283,6 +283,18 @@ export default function ProjectWorkspacePage() {
 
   if (!project) return null;
 
+  const currentUserId = currentUser?._id?.toString();
+  const primaryOwnerId = project.owner
+    ? (project.owner._id ? project.owner._id.toString() : project.owner.toString())
+    : '';
+  const currentMembership = teamMembers.find((member) => {
+    const memberUserId = member.user?._id ? member.user._id.toString() : member.user?.toString();
+    return memberUserId === currentUserId;
+  });
+  const currentRole = primaryOwnerId === currentUserId ? 'Owner' : currentMembership?.role;
+  const canEdit = currentRole === 'Owner' || currentRole === 'Editor';
+  const canManageMembers = currentRole === 'Owner';
+
   // Compute initials and color
   const initials = project.name
     ? project.name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
@@ -410,6 +422,8 @@ export default function ProjectWorkspacePage() {
             onOpenMembers={() => setIsMembersModalOpen(true)}
             onOpenEditProject={() => setIsEditProjectModalOpen(true)}
             onOpenDeleteProject={() => setIsDeleteProjectModalOpen(true)}
+            canEdit={canEdit}
+            canManageMembers={canManageMembers}
           />
           <ProjectStats stats={getProjectStats(project)} />
           <WorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
@@ -463,8 +477,8 @@ export default function ProjectWorkspacePage() {
                 <TeamMembersCard
                   projectId={projectId}
                   members={teamMembers}
-                  primaryOwnerId={project.owner ? (project.owner._id ? project.owner._id.toString() : project.owner.toString()) : ''}
-                  isProjectOwner={project.owner && currentUser && (project.owner._id ? project.owner._id.toString() : project.owner.toString()) === currentUser._id?.toString()}
+                  primaryOwnerId={primaryOwnerId}
+                  isProjectOwner={canManageMembers}
                   onInvite={handleInviteMember}
                   onRemove={handleRemoveMember}
                   onRoleChange={handleRoleChange}
@@ -510,6 +524,7 @@ export default function ProjectWorkspacePage() {
         isOpen={isMembersModalOpen} 
         onClose={() => setIsMembersModalOpen(false)}
         projectId={projectId}
+        canManageMembers={canManageMembers}
       />
 
       {/* ── Edit Project Modal ── */}
