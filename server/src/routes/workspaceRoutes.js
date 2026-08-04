@@ -4,7 +4,7 @@ const { joinWorkspace, getWorkspaceByInviteToken, getWorkspaceInviteLink } = req
 const { protect } = require('../middleware/authMiddleware');
 
 // Get workspace details via invite token
-router.get('/invite/:inviteToken', protect, getWorkspaceByInviteToken);
+router.get('/invite/:inviteToken', getWorkspaceByInviteToken);
 
 // Join a workspace via invite token
 router.post('/join/:inviteToken', protect, joinWorkspace);

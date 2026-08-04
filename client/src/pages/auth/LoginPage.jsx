@@ -28,7 +28,9 @@ export default function LoginPage() {
             toast.success('Signed in successfully with Google!', {
               icon: '🔑',
             });
-            navigate('/dashboard');
+            const redirectUrl = sessionStorage.getItem('redirectUrl') || '/dashboard';
+            sessionStorage.removeItem('redirectUrl');
+            navigate(redirectUrl);
           } else {
             toast.error('Session verification failed.');
           }
@@ -48,6 +50,15 @@ export default function LoginPage() {
     }
   }, [navigate, getCurrentUser]);
 
+  const handleGoogleLogin = () => {
+    const queryParams = new URLSearchParams(window.location.search);
+    const redirectUrl = queryParams.get('redirect');
+    if (redirectUrl) {
+      sessionStorage.setItem('redirectUrl', redirectUrl);
+    }
+    googleLogin();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const email = e.target.email.value;
@@ -65,7 +76,9 @@ export default function LoginPage() {
         toast.success('Signed in successfully!', {
           icon: '🔑',
         });
-        navigate('/dashboard');
+        const queryParams = new URLSearchParams(window.location.search);
+        const redirectUrl = queryParams.get('redirect') || '/dashboard';
+        navigate(redirectUrl);
       }
     } catch (err) {
       console.error(err);
@@ -179,7 +192,7 @@ export default function LoginPage() {
           {/* Google Sign-in Button */}
           <button
             type="button"
-            onClick={googleLogin}
+            onClick={handleGoogleLogin}
             className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-lg border border-gray-200 bg-white py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24">
@@ -213,7 +226,7 @@ export default function LoginPage() {
 
         {/* Navigation redirect button */}
         <Link
-          to="/signup"
+          to={`/signup${window.location.search}`}
           className="block w-full rounded-lg border border-gray-200 bg-white py-2.5 text-center text-sm font-semibold text-slate-600 shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600"
         >
           Create Account
@@ -223,7 +236,7 @@ export default function LoginPage() {
         <p className="mt-4 text-center text-xs text-slate-400">
           Don't have an account?{' '}
           <Link
-            to="/signup"
+            to={`/signup${window.location.search}`}
             className="font-medium text-primary-500 transition hover:text-primary-700"
           >
             Sign Up
