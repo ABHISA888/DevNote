@@ -13,15 +13,17 @@ const TeamMember = require('../models/TeamMember');
 const checkProjectAccess = async (project, userId, requiredRole) => {
   if (!project || !userId) return false;
 
-  // Resolve object IDs to strings
-  const ownerId = typeof project.owner === 'object' && project.owner._id 
-    ? project.owner._id.toString() 
-    : project.owner.toString();
+  // Safe check for populated or non-populated owner object
+  const ownerId = project.owner 
+    ? (typeof project.owner === 'object' && project.owner._id 
+      ? project.owner._id.toString() 
+      : project.owner.toString())
+    : null;
   
   const requesterId = userId.toString();
 
   // Project Owner inherently has all permissions
-  if (ownerId === requesterId) {
+  if (ownerId && ownerId === requesterId) {
     return true;
   }
 

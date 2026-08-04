@@ -350,7 +350,9 @@ exports.getProjects = async (req, res, next) => {
         { owner: req.user._id },
         { _id: { $in: joinedProjectIds } }
       ]
-    }).sort({ createdAt: -1 });
+    })
+      .populate('owner', 'name email avatar')
+      .sort({ createdAt: -1 });
     
     return res.status(200).json({
       success: true,
@@ -825,9 +827,13 @@ exports.joinWorkspace = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Invalid or expired invitation link.' });
     }
 
-    // Check if the user is already a member or the owner
+    // Check if the user is already the owner
     if (project.owner.toString() === req.user._id.toString()) {
-      return res.status(400).json({ success: false, message: 'You are the owner of this project.' });
+      return res.status(200).json({
+        success: true,
+        message: 'You are the owner of this project.',
+        data: { projectId: project._id }
+      });
     }
 
     const existingMember = await TeamMember.findOne({
@@ -836,7 +842,11 @@ exports.joinWorkspace = async (req, res, next) => {
     });
 
     if (existingMember) {
-      return res.status(400).json({ success: false, message: 'You are already a member of this project.' });
+      return res.status(200).json({
+        success: true,
+        message: 'You are already a member of this project.',
+        data: { projectId: project._id }
+      });
     }
 
     // Add user as a Viewer
