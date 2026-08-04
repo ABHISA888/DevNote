@@ -816,12 +816,18 @@ exports.getWorkspaceByInviteToken = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Invalid or expired invitation link.' });
     }
 
+    const isMember = req.user
+      ? await checkProjectAccess(project, req.user._id, 'Viewer')
+      : false;
+
     return res.status(200).json({
       success: true,
       data: {
         name: project.name,
         description: project.description,
-        owner: project.owner ? project.owner.name : 'Unknown Owner'
+        owner: project.owner ? project.owner.name : 'Unknown Owner',
+        isMember,
+        projectId: isMember ? project._id : undefined,
       }
     });
   } catch (error) {
