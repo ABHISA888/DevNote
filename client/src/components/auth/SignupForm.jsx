@@ -4,6 +4,7 @@ import * as z from 'zod';
 import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getPostAuthRedirect } from '../../utils/inviteRedirect';
 
 import TextInput from './TextInput';
 import PasswordInput from './PasswordInput';
@@ -70,8 +71,7 @@ export default function SignupForm() {
           icon: '🎉',
         });
         reset();
-        const queryParams = new URLSearchParams(window.location.search);
-        const redirectUrl = queryParams.get('redirect') || '/dashboard';
+        const redirectUrl = getPostAuthRedirect();
         navigate(redirectUrl);
       }
     } catch (err) {

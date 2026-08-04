@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { projectService } from '../../services/api/projectService';
 import { useAuth } from '../../context/AuthContext';
+import { clearRememberedInvite, getInvitePath, rememberInvite } from '../../utils/inviteRedirect';
 import toast from 'react-hot-toast';
 
 export default function InvitePage() {
@@ -33,16 +34,20 @@ export default function InvitePage() {
   const handleAccept = async () => {
     if (!user) {
       toast.error('You must be logged in to join this workspace.');
-      // Pass the redirect URL so they return here after login
-      navigate(`/login?redirect=/workspace/invite/${inviteToken}`);
+      const invitePath = getInvitePath(inviteToken);
+      rememberInvite(inviteToken);
+      navigate(`/login?redirect=${encodeURIComponent(invitePath || '/dashboard')}`);
       return;
     }
 
     setAccepting(true);
     try {
       const response = await projectService.joinWorkspace(inviteToken);
-      toast.success('Successfully joined the workspace!');
-      navigate(`/project/${response.data.projectId}`);
+      clearRememberedInvite();
+      toast.success(response.message || 'Successfully joined the workspace!');
+      // The dashboard always fetches its project list when it mounts, so the newly
+      // joined workspace is visible immediately without a browser refresh.
+      navigate('/dashboard', { state: { joinedProjectId: response.data.projectId } });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to join workspace.');
       setError(err.response?.data?.message || 'Failed to join workspace.');

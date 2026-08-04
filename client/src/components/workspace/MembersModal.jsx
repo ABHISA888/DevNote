@@ -3,7 +3,7 @@ import { X, Search, MoreVertical, Loader2, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService } from '../../services/api/projectService';
 
-export default function MembersModal({ isOpen, onClose, projectId }) {
+export default function MembersModal({ isOpen, onClose, projectId, canManageMembers = false }) {
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -31,17 +31,19 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
 
       setMembers(activeMembers);
 
-      // Fetch invite link
-      try {
-        const linkRes = await projectService.getInviteLink(projectId);
-        if (linkRes.success) {
-          setInviteLink(linkRes.inviteLink);
-        } else {
+      // Invite links are owner-only. Members can still view the active team.
+      if (canManageMembers) {
+        try {
+          const linkRes = await projectService.getInviteLink(projectId);
+          if (linkRes.success) {
+            setInviteLink(linkRes.inviteLink);
+          } else {
+            setInviteLink('Unable to load invite link');
+          }
+        } catch (linkError) {
+          console.error('Failed to fetch invite link:', linkError);
           setInviteLink('Unable to load invite link');
         }
-      } catch (linkError) {
-        console.error('Failed to fetch invite link:', linkError);
-        setInviteLink('Unable to load invite link');
       }
     } catch (error) {
       console.error('Failed to fetch members/invite link:', error);
@@ -50,7 +52,7 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
     } finally {
       setIsLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, canManageMembers]);
 
   useEffect(() => {
     if (isOpen) {
@@ -98,10 +100,14 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
       return;
     }
     
-    // In a full implementation, you'd call an API to delete the invite or remove the team member here.
-    // For MVP, we remove from UI state.
-    setMembers(members.filter(m => m.id !== id));
-    toast.success(isInvite ? 'Invitation revoked' : 'Member removed');
+    try {
+      const response = await projectService.removeTeamMember(projectId, id);
+      if (!response.success) throw new Error(response.message || 'Failed to remove member');
+      setMembers((current) => current.filter((member) => member.id !== id));
+      toast.success(isInvite ? 'Invitation revoked' : 'Member removed');
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Failed to remove member');
+    }
   };
 
   const handleEditRole = async (id, newRole, role, isInvite) => {
@@ -110,9 +116,16 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
       return;
     }
     
-    // In a full implementation, you'd call updateTeamMemberRole API here.
-    setMembers(members.map(m => m.id === id ? { ...m, role: newRole } : m));
-    toast.success('Role updated');
+    try {
+      const response = await projectService.updateTeamMemberRole(projectId, id, newRole);
+      if (!response.success) throw new Error(response.message || 'Failed to update role');
+      setMembers((current) => current.map((member) => (
+        member.id === id ? { ...member, role: response.data?.role || newRole } : member
+      )));
+      toast.success('Role updated');
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || 'Failed to update role');
+    }
   };
 
   return (
@@ -209,11 +222,11 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
                           {member.status}
                         </span>
 
-                        <MemberActionMenu 
+                        {canManageMembers && <MemberActionMenu 
                           member={member} 
                           onRemove={() => handleRemoveMember(member.id, member.role, member.isInvite)}
                           onEditRole={(newRole) => handleEditRole(member.id, newRole, member.role, member.isInvite)}
-                        />
+                        />}
                       </div>
                     </div>
                   ))}
@@ -231,7 +244,7 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
           </section>
 
           {/* Section 2: Invite New Member */}
-          <section className="rounded-xl border border-gray-100 bg-slate-50/50 p-5">
+          {canManageMembers && <section className="rounded-xl border border-gray-100 bg-slate-50/50 p-5">
             <h3 className="mb-4 text-sm font-bold text-slate-800">Invite Members</h3>
             <div className="space-y-4">
               <div>
@@ -255,7 +268,7 @@ export default function MembersModal({ isOpen, onClose, projectId }) {
                 <p className="mt-2 text-xs text-slate-500">Anyone with this link can request to join this workspace.</p>
               </div>
             </div>
-          </section>
+          </section>}
 
         </div>
       </div>

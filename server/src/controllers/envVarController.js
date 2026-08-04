@@ -1,5 +1,6 @@
 const EnvVar = require('../models/EnvVar');
 const Project = require('../models/Project');
+const { checkProjectAccess } = require('../utils/roleHelper');
 
 // Get all environment variables for a project
 exports.getEnvVars = async (req, res, next) => {
@@ -12,6 +13,9 @@ exports.getEnvVars = async (req, res, next) => {
         success: false,
         message: 'Project not found'
       });
+    }
+    if (!(await checkProjectAccess(project, req.user._id, 'Viewer'))) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not have permission to view environment variables' });
     }
 
     const variables = await EnvVar.find({ project: projectId })
@@ -45,6 +49,9 @@ exports.createEnvVar = async (req, res, next) => {
         success: false,
         message: 'Project not found'
       });
+    }
+    if (!(await checkProjectAccess(project, req.user._id, 'Editor'))) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not have permission to create environment variables' });
     }
 
     // Check for duplicate key in this environment
@@ -101,6 +108,10 @@ exports.updateEnvVar = async (req, res, next) => {
         message: 'Environment variable not found'
       });
     }
+    const project = await Project.findById(envVar.project);
+    if (!(await checkProjectAccess(project, req.user._id, 'Editor'))) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not have permission to edit environment variables' });
+    }
 
     if (key !== undefined) envVar.key = key.trim();
     if (value !== undefined) envVar.value = value.trim();
@@ -153,6 +164,10 @@ exports.deleteEnvVar = async (req, res, next) => {
         success: false,
         message: 'Environment variable not found'
       });
+    }
+    const project = await Project.findById(envVar.project);
+    if (!(await checkProjectAccess(project, req.user._id, 'Editor'))) {
+      return res.status(403).json({ success: false, message: 'Access Forbidden: You do not have permission to delete environment variables' });
     }
 
     await EnvVar.deleteOne({ _id: envVarId });

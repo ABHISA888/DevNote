@@ -25,7 +25,9 @@ export default function ProjectHeader({
   onFavoriteToggle, 
   onOpenMembers,
   onOpenEditProject,
-  onOpenDeleteProject
+  onOpenDeleteProject,
+  canEdit = false,
+  canManageMembers = false,
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -72,12 +74,14 @@ export default function ProjectHeader({
 
       {/* Actions */}
       <div className="flex shrink-0 items-center gap-2 self-start">
-        <button
-          onClick={onFavoriteToggle}
-          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${isFavorite ? 'border-primary-200 bg-primary-50 text-primary-600' : 'border-gray-200 bg-white text-slate-500 hover:bg-slate-50'}`}
-        >
-          <Star size={13} className={isFavorite ? 'fill-primary-600' : ''} />
-        </button>
+        {canEdit && (
+          <button
+            onClick={onFavoriteToggle}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${isFavorite ? 'border-primary-200 bg-primary-50 text-primary-600' : 'border-gray-200 bg-white text-slate-500 hover:bg-slate-50'}`}
+          >
+            <Star size={13} className={isFavorite ? 'fill-primary-600' : ''} />
+          </button>
+        )}
         <button
           onClick={onOpenMembers}
           className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
@@ -86,7 +90,7 @@ export default function ProjectHeader({
           Members
         </button>
         
-        <div className="relative inline-block text-left" ref={dropdownRef}>
+        {(canEdit || canManageMembers) && <div className="relative inline-block text-left" ref={dropdownRef}>
           <button 
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="flex items-center justify-center rounded-lg border border-gray-200 bg-white p-1.5 text-slate-500 shadow-sm transition hover:bg-slate-50"
@@ -99,7 +103,7 @@ export default function ProjectHeader({
               className="absolute right-0 mt-2 w-48 origin-top-right rounded-lg border border-gray-100 bg-white py-1 shadow-lg shadow-slate-900/10 z-50"
               style={{ animation: 'dropdownSlide 150ms ease' }}
             >
-              <button
+              {canManageMembers && <button
                 onClick={() => {
                   setDropdownOpen(false);
                   if (onOpenMembers) onOpenMembers();
@@ -108,9 +112,9 @@ export default function ProjectHeader({
               >
                 <Users size={14} className="text-slate-400" />
                 Invite Members
-              </button>
+              </button>}
               
-              <button
+              {canEdit && <button
                 onClick={() => {
                   setDropdownOpen(false);
                   if (onOpenEditProject) onOpenEditProject();
@@ -119,11 +123,11 @@ export default function ProjectHeader({
               >
                 <Pencil size={14} className="text-slate-400" />
                 Edit Project
-              </button>
+              </button>}
               
-              <div className="my-1 border-t border-gray-100"></div>
+              {canManageMembers && <div className="my-1 border-t border-gray-100"></div>}
               
-              <button
+              {canManageMembers && <button
                 onClick={() => {
                   setDropdownOpen(false);
                   if (onOpenDeleteProject) onOpenDeleteProject();
@@ -132,10 +136,10 @@ export default function ProjectHeader({
               >
                 <Trash2 size={14} className="text-red-400" />
                 Delete Project
-              </button>
+              </button>}
             </div>
           )}
-        </div>
+        </div>}
       </div>
       
       <style>{`

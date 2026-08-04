@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import AuthLayout from '../../components/auth/AuthLayout';
 import AuthCard from '../../components/auth/AuthCard';
+import { getPostAuthRedirect } from '../../utils/inviteRedirect';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -18,8 +19,7 @@ export default function LoginPage() {
     // If the user is already authenticated (e.g. they visited /login while logged in)
     // redirect them to their intended destination or dashboard.
     if (isAuthenticated) {
-      const queryParams = new URLSearchParams(window.location.search);
-      const redirectUrl = queryParams.get('redirect') || '/dashboard';
+      const redirectUrl = getPostAuthRedirect();
       navigate(redirectUrl, { replace: true });
     }
   }, [isAuthenticated, navigate]);
@@ -38,7 +38,7 @@ export default function LoginPage() {
             toast.success('Signed in successfully with Google!', {
               icon: '🔑',
             });
-            const redirectUrl = sessionStorage.getItem('redirectUrl') || '/dashboard';
+            const redirectUrl = getPostAuthRedirect();
             sessionStorage.removeItem('redirectUrl');
             navigate(redirectUrl, { replace: true });
           } else {
@@ -61,8 +61,7 @@ export default function LoginPage() {
   }, [navigate, getCurrentUser]);
 
   const handleGoogleLogin = () => {
-    const queryParams = new URLSearchParams(window.location.search);
-    const redirectUrl = queryParams.get('redirect');
+    const redirectUrl = getPostAuthRedirect();
     if (redirectUrl) {
       sessionStorage.setItem('redirectUrl', redirectUrl);
     }
@@ -86,8 +85,7 @@ export default function LoginPage() {
         toast.success('Signed in successfully!', {
           icon: '🔑',
         });
-        const queryParams = new URLSearchParams(window.location.search);
-        const redirectUrl = queryParams.get('redirect') || '/dashboard';
+        const redirectUrl = getPostAuthRedirect();
         navigate(redirectUrl);
       }
     } catch (err) {

@@ -266,6 +266,24 @@ exports.createProject = async (req, res, next) => {
     // Save to MongoDB Atlas
     const savedProject = await newProject.save();
 
+    // Keep an explicit owner membership as well as the canonical Project.owner.
+    // This makes membership listings and collaboration queries consistent from the
+    // moment a workspace is created (legacy workspaces remain supported by the
+    // owner check in checkProjectAccess).
+    await TeamMember.updateOne(
+      { project: savedProject._id, user: req.user._id },
+      {
+        $setOnInsert: {
+          githubUsername: req.user.name || req.user.email,
+          githubAvatar: req.user.avatar || '',
+          githubUrl: '',
+          displayName: req.user.name || req.user.email,
+          role: 'Owner',
+        },
+      },
+      { upsert: true }
+    );
+
     // Create TeamMember documents if teamMembers are passed in the creation payload
     if (teamMembers && Array.isArray(teamMembers)) {
       for (const tm of teamMembers) {
@@ -836,33 +854,34 @@ exports.joinWorkspace = async (req, res, next) => {
       });
     }
 
-    const existingMember = await TeamMember.findOne({
-      project: project._id,
-      user: req.user._id
-    });
-
-    if (existingMember) {
-      return res.status(200).json({
-        success: true,
-        message: 'You are already a member of this project.',
-        data: { projectId: project._id }
-      });
+    // An upsert backed by TeamMember's compound unique index makes this endpoint
+    // idempotent even when a user double-clicks Join or sends concurrent requests.
+    let membership;
+    try {
+      membership = await TeamMember.updateOne(
+        { project: project._id, user: req.user._id },
+        {
+          $setOnInsert: {
+            githubUsername: req.user.name || req.user.email,
+            githubAvatar: req.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${req.user.email}`,
+            githubUrl: '',
+            displayName: req.user.name || req.user.email,
+            role: 'Viewer'
+          }
+        },
+        { upsert: true }
+      );
+    } catch (error) {
+      // A concurrent upsert can briefly race on the unique compound index.  If
+      // the winning request created the membership, this request is still a
+      // successful, idempotent join rather than a server error.
+      if (error.code !== 11000) throw error;
+      membership = { upsertedCount: 0 };
     }
-
-    // Add user as a Viewer
-    await TeamMember.create({
-      project: project._id,
-      user: req.user._id,
-      githubUsername: req.user.name || req.user.email,
-      githubAvatar: req.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${req.user.email}`,
-      githubUrl: `https://github.com/${req.user.name || req.user.email}`,
-      displayName: req.user.name,
-      role: 'Viewer'
-    });
 
     return res.status(200).json({
       success: true,
-      message: 'Successfully joined the workspace.',
+      message: membership.upsertedCount ? 'Successfully joined the workspace.' : 'You are already a member of this project.',
       data: {
         projectId: project._id
       }

@@ -5,6 +5,7 @@ import AuthLayout from '../../components/auth/AuthLayout';
 import AuthCard from '../../components/auth/AuthCard';
 import AuthHeader from '../../components/auth/AuthHeader';
 import SignupForm from '../../components/auth/SignupForm';
+import { getPostAuthRedirect } from '../../utils/inviteRedirect';
 
 /**
  * SignupPage component
@@ -25,8 +26,7 @@ export default function SignupPage() {
     // If the user is already authenticated
     // redirect them to their intended destination or dashboard.
     if (isAuthenticated) {
-      const queryParams = new URLSearchParams(window.location.search);
-      const redirectUrl = queryParams.get('redirect') || '/dashboard';
+      const redirectUrl = getPostAuthRedirect();
       navigate(redirectUrl, { replace: true });
     }
   }, [isAuthenticated, navigate]);
