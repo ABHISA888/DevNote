@@ -27,6 +27,55 @@ const getProjectOwnerId = (project) => {
 };
 
 /**
+ * 🎓 TEACHING MOMENT: Normalizing Assignee Objects in Controller Responses
+ * 
+ * Ensures every task payload returned to the client contains a fully populated `assignees` array.
+ * Converts legacy single-assignee fields on the fly if needed and populates both `githubUsername`
+ * and `username` key sets for zero frontend ambiguity.
+ */
+const normalizeTaskAssignees = (task) => {
+  if (!task) return task;
+  let list = Array.isArray(task.assignees) ? [...task.assignees] : [];
+
+  list = list
+    .filter((a) => a && typeof a === 'object' && (a.githubUsername || a.username || a.login))
+    .map((a) => {
+      const uname = (a.githubUsername || a.username || a.login || '').trim();
+      const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
+      const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
+      return {
+        githubUsername: uname,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: uname,
+        avatar: av,
+        profile: pr,
+      };
+    });
+
+  if (list.length === 0 && task.githubUsername && task.githubUsername.trim()) {
+    const uname = task.githubUsername.trim();
+    const av = (task.githubAvatar || '').trim();
+    const pr = (task.githubProfile || '').trim();
+    list = [
+      {
+        githubUsername: uname,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: uname,
+        avatar: av,
+        profile: pr,
+      },
+    ];
+  }
+
+  return {
+    ...task,
+    assignees: list,
+  };
+};
+
+/**
  * @desc    Get all tasks for the logged-in user across all projects
  * @route   GET /api/tasks
  * @access  Private
@@ -58,10 +107,12 @@ exports.getTasks = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    const normalizedTasks = tasks.map(normalizeTaskAssignees);
+
     return res.status(200).json({
       success: true,
-      count: tasks.length,
-      data: tasks,
+      count: normalizedTasks.length,
+      data: normalizedTasks,
     });
   } catch (error) {
     console.error(`Error in getTasks controller: ${error.message}`);
@@ -79,6 +130,13 @@ exports.getTasks = async (req, res, next) => {
  */
 exports.createTask = async (req, res, next) => {
   try {
+    /**
+     * 🎓 TEACHING MOMENT: Processing Multi-Assignee Arrays in Controllers
+     * 
+     * When receiving assignees from the client, we accept either an `assignees` array of objects
+     * or legacy single-assignee fields (`githubUsername`, `githubAvatar`, `githubProfile`).
+     * Sanitizing and normalizing this payload in the controller guarantees consistent MongoDB state.
+     */
     const {
       title,
       description,
@@ -93,6 +151,7 @@ exports.createTask = async (req, res, next) => {
       labels,
       attachments,
       progress,
+      assignees,
       githubUsername,
       githubAvatar,
       githubProfile,
@@ -164,6 +223,46 @@ exports.createTask = async (req, res, next) => {
       });
     }
 
+    // 1. STAGE: req.body.assignees
+    console.log('1. STAGE - req.body.assignees:', req.body.assignees);
+
+    // Normalize assignees list
+    let normalizedAssignees = [];
+    if (Array.isArray(assignees) && assignees.length > 0) {
+      normalizedAssignees = assignees
+        .filter((a) => a && typeof a === 'object' && (a.githubUsername || a.username || a.login))
+        .map((a) => {
+          const uname = (a.githubUsername || a.username || a.login || '').trim();
+          const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
+          const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
+          return {
+            githubUsername: uname,
+            githubAvatar: av,
+            githubProfile: pr,
+            username: uname,
+            avatar: av,
+            profile: pr,
+          };
+        });
+    } else if (githubUsername && githubUsername.trim()) {
+      const uname = githubUsername.trim();
+      const av = (githubAvatar || '').trim();
+      const pr = (githubProfile || '').trim();
+      normalizedAssignees = [
+        {
+          githubUsername: uname,
+          githubAvatar: av,
+          githubProfile: pr,
+          username: uname,
+          avatar: av,
+          profile: pr,
+        },
+      ];
+    }
+
+    // 2. STAGE: validated payload
+    console.log('2. STAGE - validated payload assignees:', normalizedAssignees);
+
     // Construct task document
     const newTask = new Task({
       title: title.trim(),
@@ -181,18 +280,30 @@ exports.createTask = async (req, res, next) => {
       labels: Array.isArray(labels) ? labels : [],
       attachments: Array.isArray(attachments) ? attachments : [],
       progress: typeof progress === 'number' ? progress : (status === 'Completed' ? 100 : 0),
-      githubUsername: githubUsername || '',
-      githubAvatar: githubAvatar || '',
-      githubProfile: githubProfile || '',
+      assignees: normalizedAssignees,
+      githubUsername: normalizedAssignees[0]?.githubUsername || githubUsername || '',
+      githubAvatar: normalizedAssignees[0]?.githubAvatar || githubAvatar || '',
+      githubProfile: normalizedAssignees[0]?.githubProfile || githubProfile || '',
     });
 
+    // 3. STAGE: Task before save
+    console.log('3. STAGE - Task before save assignees:', newTask.assignees);
+
     const savedTask = await newTask.save();
+
+    // 4. STAGE: Saved MongoDB document
+    console.log('4. STAGE - Saved MongoDB document assignees:', savedTask.assignees);
+
     const populatedTask = await Task.findById(savedTask._id).populate('project', 'name themeColor category').lean();
+    const normalizedTask = normalizeTaskAssignees(populatedTask || (savedTask.toObject ? savedTask.toObject() : savedTask));
+
+    // 5. STAGE: API response
+    console.log('5. STAGE - API response assignees:', normalizedTask.assignees);
 
     return res.status(201).json({
       success: true,
       message: 'Task created successfully.',
-      data: populatedTask || savedTask,
+      data: normalizedTask,
     });
   } catch (error) {
     console.error(`Error in createTask controller: ${error.message}`);
@@ -261,17 +372,16 @@ exports.getProjectTasks = async (req, res, next) => {
       });
     }
 
-    // 🎓 TEACHING MOMENT: Mongoose Performance Optimization with .lean()
-    // Using .lean() converts Mongoose Documents into plain JavaScript objects, skipping hydrated getters/setters.
-    // This reduces memory overhead and improves response latency for read endpoints.
     const tasks = await Task.find({ project: projectId, isArchived: false })
       .sort({ createdAt: -1 })
       .lean();
 
+    const normalizedTasks = tasks.map(normalizeTaskAssignees);
+
     return res.status(200).json({
       success: true,
-      count: tasks.length,
-      data: tasks,
+      count: normalizedTasks.length,
+      data: normalizedTasks,
     });
   } catch (error) {
     console.error(`Error in getProjectTasks controller: ${error.message}`);
@@ -341,9 +451,11 @@ exports.getTaskById = async (req, res, next) => {
       });
     }
 
+    const normalizedTask = normalizeTaskAssignees(task);
+
     return res.status(200).json({
       success: true,
-      data: task,
+      data: normalizedTask,
     });
   } catch (error) {
     console.error(`Error in getTaskById controller: ${error.message}`);
@@ -429,6 +541,43 @@ exports.updateTask = async (req, res, next) => {
       }
     }
 
+    // Handle assignees update if provided
+    if (Array.isArray(req.body.assignees)) {
+      console.log('Update req.body.assignees:', req.body.assignees);
+      const sanitizedAssignees = req.body.assignees
+        .filter((a) => a && typeof a === 'object' && (a.githubUsername || a.username || a.login))
+        .map((a) => {
+          const uname = (a.githubUsername || a.username || a.login || '').trim();
+          const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
+          const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
+          return {
+            githubUsername: uname,
+            githubAvatar: av,
+            githubProfile: pr,
+            username: uname,
+            avatar: av,
+            profile: pr,
+          };
+        });
+      req.body.assignees = sanitizedAssignees;
+      if (Array.isArray(task.assignees)) {
+        task.assignees.splice(0, task.assignees.length, ...sanitizedAssignees);
+      } else {
+        task.assignees = sanitizedAssignees;
+      }
+      task.markModified('assignees');
+
+      if (sanitizedAssignees.length > 0) {
+        req.body.githubUsername = sanitizedAssignees[0].githubUsername;
+        req.body.githubAvatar = sanitizedAssignees[0].githubAvatar;
+        req.body.githubProfile = sanitizedAssignees[0].githubProfile;
+      } else {
+        req.body.githubUsername = '';
+        req.body.githubAvatar = '';
+        req.body.githubProfile = '';
+      }
+    }
+
     // Prevent modifying the parent project or creator fields
     delete req.body.project;
     delete req.body.user;
@@ -437,11 +586,13 @@ exports.updateTask = async (req, res, next) => {
     // Apply updates and trigger Mongoose validators & pre-save hooks
     Object.assign(task, req.body);
     const updatedTask = await task.save();
+    console.log('Updated task assignees:', updatedTask.assignees);
+    const normalizedTask = normalizeTaskAssignees(updatedTask.toObject ? updatedTask.toObject() : updatedTask);
 
     return res.status(200).json({
       success: true,
       message: 'Task updated successfully.',
-      data: updatedTask,
+      data: normalizedTask,
     });
   } catch (error) {
     console.error(`Error in updateTask controller: ${error.message}`);
