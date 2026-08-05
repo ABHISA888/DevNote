@@ -17,7 +17,7 @@ const COLUMNS = [
   { id: 'actions',  label: 'ACTIONS',    className: 'pr-6 text-right' },
 ];
 
-export default function TaskTable({ tasks = [], onEdit, onDelete, onUpdateProgress, loading }) {
+export default function TaskTable({ tasks = [], onSelectTask, onEdit, onDelete, onUpdateProgress, loading }) {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-gray-200 bg-white p-12 text-center shadow-sm">
@@ -61,6 +61,7 @@ export default function TaskTable({ tasks = [], onEdit, onDelete, onUpdateProgre
             <TaskRow
               key={task._id || task.id}
               task={task}
+              onSelectTask={onSelectTask}
               onEdit={onEdit}
               onDelete={onDelete}
               onUpdateProgress={onUpdateProgress}

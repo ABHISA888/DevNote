@@ -1,14 +1,19 @@
 import PriorityBadge from './PriorityBadge';
-import InlineStatusDropdown from './InlineStatusDropdown';
+import StatusBadge from './StatusBadge';
 import AssignedUsers from './AssignedUsers';
 import TaskProgressBar from './TaskProgressBar';
 import { Pencil, Trash2, Calendar, CheckCircle2, Circle } from 'lucide-react';
 
 /**
- * 🎓 TEACHING MOMENT: TaskRow.jsx
- * Represents a single database task row connected to real MongoDB data & API actions.
+ * 🎓 TEACHING MOMENT: TaskRow Workflow & Read-Only Status Isolation
+ * 
+ * 1. Read-Only Status Badges: Direct inline status dropdowns are removed from table rows to prevent accidental state changes.
+ *    Status transitions are deliberate actions that belong inside the Edit Task modal.
+ * 2. Task Details View Trigger: Clicking anywhere on the row (excluding action buttons) opens the Task Details modal.
+ * 3. Event Bubbling Control: Action buttons (Edit, Delete, Progress updates) explicitly invoke `e.stopPropagation()`.
+ * 4. Multi-Assignee Avatars: Stacked GitHub avatars display assigned collaborators with hover details.
  */
-export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onStatusChange }) {
+export default function TaskRow({ task, onSelectTask, onEdit, onDelete, onUpdateProgress }) {
   const taskId = task._id || task.id;
   const title = task.title || task.name || 'Untitled Task';
   const projectName = task.project?.name || task.projectName || 'General';
@@ -20,9 +25,17 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
 
   const progressVal = typeof task.progress === 'number' ? task.progress : (status === 'Completed' ? 100 : 0);
 
+  const handleRowClick = () => {
+    if (onSelectTask) {
+      onSelectTask(task);
+    }
+  };
+
   return (
-    <tr className="group border-b border-gray-100 transition-colors hover:bg-primary-50/30">
-      
+    <tr
+      onClick={handleRowClick}
+      className="group border-b border-gray-100 transition-colors hover:bg-primary-50/30 cursor-pointer"
+    >
       {/* 1. Task Name */}
       <td className="py-4 pl-6 pr-4">
         <div className="flex items-start gap-3">
@@ -34,7 +47,7 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
             )}
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-800">{title}</p>
+            <p className="text-sm font-semibold text-slate-800 hover:text-primary-600 transition">{title}</p>
             {task.description && (
               <p className="mt-0.5 text-xs text-slate-400 line-clamp-1">{task.description}</p>
             )}
@@ -54,12 +67,9 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
         <PriorityBadge priority={priority} />
       </td>
 
-      {/* 4. Status */}
+      {/* 4. Status (Read-Only Badge) */}
       <td className="px-4 py-4">
-        <InlineStatusDropdown
-          status={status}
-          onStatusChange={(s) => onStatusChange ? onStatusChange(taskId, s) : (onUpdateProgress && s === 'Completed' ? onUpdateProgress(taskId, 100) : null)}
-        />
+        <StatusBadge status={status} />
       </td>
 
       {/* 5. Due Date */}
@@ -70,18 +80,18 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
         </div>
       </td>
 
-      {/* 6. Assigned User */}
+      {/* 6. Assigned Users (Stacked Avatars) */}
       <td className="px-4 py-4">
         <AssignedUsers
           githubUsername={task.githubUsername}
           githubAvatar={task.githubAvatar}
           githubProfile={task.githubProfile}
-          assignees={task.assignedTo ? [task.assignedTo] : []}
+          assignees={task.assignees || (task.assignedTo ? [task.assignedTo] : [])}
         />
       </td>
 
       {/* 7. Progress */}
-      <td className="px-4 py-4 w-[16%]">
+      <td className="px-4 py-4 w-[16%]" onClick={(e) => e.stopPropagation()}>
         <TaskProgressBar
           progress={progressVal}
           onUpdateProgress={(newProg) => onUpdateProgress && onUpdateProgress(taskId, newProg)}
@@ -89,11 +99,14 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
       </td>
 
       {/* 8. Actions */}
-      <td className="py-4 pr-6 text-right">
+      <td className="py-4 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-1.5 opacity-90 transition">
           <button
             type="button"
-            onClick={() => onEdit && onEdit(task)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onEdit) onEdit(task);
+            }}
             title="Edit Task"
             className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-primary-600 transition"
           >
@@ -101,7 +114,10 @@ export default function TaskRow({ task, onEdit, onDelete, onUpdateProgress, onSt
           </button>
           <button
             type="button"
-            onClick={() => onDelete && onDelete(taskId)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onDelete) onDelete(taskId);
+            }}
             title="Delete Task"
             className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
           >
