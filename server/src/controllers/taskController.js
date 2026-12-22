@@ -27,6 +27,37 @@ const getProjectOwnerId = (project) => {
 };
 
 /**
+ * Helper to validate, normalize, and deduplicate assignees payload
+ */
+const validateAndNormalizeAssignees = (assigneesList) => {
+  if (!Array.isArray(assigneesList)) return [];
+  const seen = new Set();
+  const valid = [];
+
+  for (const item of assigneesList) {
+    if (!item || typeof item !== 'object') continue;
+    const uname = (item.githubUsername || item.username || item.login || '').trim();
+    if (!uname || seen.has(uname.toLowerCase())) continue;
+
+    seen.add(uname.toLowerCase());
+
+    const av = (item.githubAvatar || item.avatar || item.avatar_url || '').trim();
+    const pr = (item.githubProfile || item.profile || item.html_url || '').trim();
+
+    valid.push({
+      githubUsername: uname,
+      githubAvatar: av,
+      githubProfile: pr,
+      username: uname,
+      avatar: av,
+      profile: pr,
+    });
+  }
+
+  return valid;
+};
+
+/**
  * 🎓 TEACHING MOMENT: Normalizing Assignee Objects in Controller Responses
  * 
  * Ensures every task payload returned to the client contains a fully populated `assignees` array.
@@ -226,25 +257,9 @@ exports.createTask = async (req, res, next) => {
     // 1. STAGE: req.body.assignees
     console.log('1. STAGE - req.body.assignees:', req.body.assignees);
 
-    // Normalize assignees list
-    let normalizedAssignees = [];
-    if (Array.isArray(assignees) && assignees.length > 0) {
-      normalizedAssignees = assignees
-        .filter((a) => a && typeof a === 'object' && (a.githubUsername || a.username || a.login))
-        .map((a) => {
-          const uname = (a.githubUsername || a.username || a.login || '').trim();
-          const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
-          const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
-          return {
-            githubUsername: uname,
-            githubAvatar: av,
-            githubProfile: pr,
-            username: uname,
-            avatar: av,
-            profile: pr,
-          };
-        });
-    } else if (githubUsername && githubUsername.trim()) {
+    // Validate, deduplicate, and normalize assignees list
+    let normalizedAssignees = validateAndNormalizeAssignees(assignees);
+    if (normalizedAssignees.length === 0 && githubUsername && githubUsername.trim()) {
       const uname = githubUsername.trim();
       const av = (githubAvatar || '').trim();
       const pr = (githubProfile || '').trim();
@@ -544,28 +559,8 @@ exports.updateTask = async (req, res, next) => {
     // Handle assignees update if provided
     if (Array.isArray(req.body.assignees)) {
       console.log('Update req.body.assignees:', req.body.assignees);
-      const sanitizedAssignees = req.body.assignees
-        .filter((a) => a && typeof a === 'object' && (a.githubUsername || a.username || a.login))
-        .map((a) => {
-          const uname = (a.githubUsername || a.username || a.login || '').trim();
-          const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
-          const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
-          return {
-            githubUsername: uname,
-            githubAvatar: av,
-            githubProfile: pr,
-            username: uname,
-            avatar: av,
-            profile: pr,
-          };
-        });
+      const sanitizedAssignees = validateAndNormalizeAssignees(req.body.assignees);
       req.body.assignees = sanitizedAssignees;
-      if (Array.isArray(task.assignees)) {
-        task.assignees.splice(0, task.assignees.length, ...sanitizedAssignees);
-      } else {
-        task.assignees = sanitizedAssignees;
-      }
-      task.markModified('assignees');
 
       if (sanitizedAssignees.length > 0) {
         req.body.githubUsername = sanitizedAssignees[0].githubUsername;
@@ -585,6 +580,10 @@ exports.updateTask = async (req, res, next) => {
 
     // Apply updates and trigger Mongoose validators & pre-save hooks
     Object.assign(task, req.body);
+    if (Array.isArray(req.body.assignees)) {
+      task.markModified('assignees');
+    }
+
     const updatedTask = await task.save();
     console.log('Updated task assignees:', updatedTask.assignees);
     const normalizedTask = normalizeTaskAssignees(updatedTask.toObject ? updatedTask.toObject() : updatedTask);

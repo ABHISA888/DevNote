@@ -12,6 +12,18 @@ const mongoose = require('mongoose');
  * 3. Pre-save Hooks: Automatically manage completion dates when status transitions to 'Completed'.
  * 4. Indexes: Index project and user IDs to optimize query performance when rendering kanban boards.
  */
+const AssigneeSchema = new mongoose.Schema(
+  {
+    githubUsername: { type: String, trim: true, default: '' },
+    githubAvatar: { type: String, trim: true, default: '' },
+    githubProfile: { type: String, trim: true, default: '' },
+    username: { type: String, trim: true, default: '' },
+    avatar: { type: String, trim: true, default: '' },
+    profile: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
 const TaskSchema = new mongoose.Schema(
   {
     title: {
@@ -109,17 +121,7 @@ const TaskSchema = new mongoose.Schema(
      * For backward compatibility, legacy single-assignee fields (githubUsername, githubAvatar, githubProfile)
      * are synchronized automatically in a pre-save hook.
      */
-    assignees: [
-      {
-        githubUsername: { type: String, trim: true, default: '' },
-        githubAvatar: { type: String, trim: true, default: '' },
-        githubProfile: { type: String, trim: true, default: '' },
-        username: { type: String, trim: true, default: '' },
-        avatar: { type: String, trim: true, default: '' },
-        profile: { type: String, trim: true, default: '' },
-        _id: false,
-      },
-    ],
+    assignees: [AssigneeSchema],
     githubUsername: {
       type: String,
       default: '',
@@ -185,13 +187,17 @@ TaskSchema.pre('save', function () {
       });
     }
 
-    // Mutate the array in-place so Mongoose DocumentArray instance reference is preserved
-    this.assignees.splice(0, this.assignees.length, ...validAssignees);
+    this.assignees = validAssignees;
+    this.markModified('assignees');
 
     if (validAssignees.length > 0) {
       this.githubUsername = validAssignees[0].githubUsername;
       this.githubAvatar = validAssignees[0].githubAvatar;
       this.githubProfile = validAssignees[0].githubProfile;
+    } else {
+      this.githubUsername = '';
+      this.githubAvatar = '';
+      this.githubProfile = '';
     }
   } else if (this.isNew && this.githubUsername && this.githubUsername.trim()) {
     // Only fallback for legacy single assignee if creating a brand new task
@@ -199,14 +205,24 @@ TaskSchema.pre('save', function () {
     const av = (this.githubAvatar || '').trim();
     const pr = (this.githubProfile || '').trim();
 
-    this.assignees.splice(0, this.assignees.length, {
-      githubUsername: uname,
-      githubAvatar: av,
-      githubProfile: pr,
-      username: uname,
-      avatar: av,
-      profile: pr,
-    });
+    this.assignees = [
+      {
+        githubUsername: uname,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: uname,
+        avatar: av,
+        profile: pr,
+      },
+    ];
+    this.markModified('assignees');
+  } else {
+    this.assignees = this.assignees || [];
+    if (this.assignees.length === 0) {
+      this.githubUsername = '';
+      this.githubAvatar = '';
+      this.githubProfile = '';
+    }
   }
 });
 
