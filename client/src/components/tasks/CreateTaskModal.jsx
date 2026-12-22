@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
-import { X, Pencil, Calendar, Search, User, Check, ExternalLink } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { X, Pencil, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
-import axios from 'axios';
 import { projectService } from '../../services/api/projectService';
 import { taskService } from '../../services/api/taskService';
+import GitHubAssigneeSearch from './GitHubAssigneeSearch';
 
 /**
- * 🎓 TEACHING MOMENT: CreateTaskModal.jsx
- * Unified modal for creating and editing tasks with live GitHub User Search.
+ * 🎓 TEACHING MOMENT: CreateTaskModal with Multi-Assignee GitHub Integration
+ * 
+ * Reuses the extracted `GitHubAssigneeSearch` component to manage multi-assignee selection.
+ * Handles ESC keyboard shortcuts, backdrop dismissals, and sending `assignees` array payloads.
  */
 
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
@@ -22,14 +24,32 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
   const [dueDate, setDueDate] = useState('');
   const [progress, setProgress] = useState(0);
   const [description, setDescription] = useState('');
-
-  // GitHub Assignee Search State
-  const [githubSearchQuery, setGithubSearchQuery] = useState('');
-  const [githubSearchResults, setGithubSearchResults] = useState([]);
-  const [isSearchingGithub, setIsSearchingGithub] = useState(false);
-  const [selectedGithubUser, setSelectedGithubUser] = useState(null);
-
+  const [assignees, setAssignees] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Close on ESC key press
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const fetchProjects = useCallback(async () => {
+    try {
+      const res = await projectService.getProjects();
+      const list = res.data || res.projects || [];
+      setProjects(list);
+      if (list.length > 0 && !projectId) {
+        setProjectId(list[0]._id || list[0].id);
+      }
+    } catch (err) {
+      console.error('Failed to load projects for dropdown:', err);
+    }
+  }, [projectId]);
 
   // Load Projects and Populate Form
   useEffect(() => {
@@ -44,14 +64,38 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
         setProgress(typeof taskToEdit.progress === 'number' ? taskToEdit.progress : (taskToEdit.status === 'Completed' ? 100 : 0));
         setDescription(taskToEdit.description || '');
 
-        if (taskToEdit.githubUsername) {
-          setSelectedGithubUser({
-            login: taskToEdit.githubUsername,
-            avatar_url: taskToEdit.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${taskToEdit.githubUsername}`,
-            html_url: taskToEdit.githubProfile || `https://github.com/${taskToEdit.githubUsername}`,
-          });
+        if (Array.isArray(taskToEdit.assignees) && taskToEdit.assignees.length > 0) {
+          setAssignees(
+            taskToEdit.assignees.map((a) => {
+              const uname = a.githubUsername || a.username || a.login || '';
+              const av = a.githubAvatar || a.avatar || a.avatar_url || '';
+              const pr = a.githubProfile || a.profile || a.html_url || '';
+              return {
+                githubUsername: uname,
+                githubAvatar: av,
+                githubProfile: pr,
+                username: uname,
+                avatar: av,
+                profile: pr,
+              };
+            })
+          );
+        } else if (taskToEdit.githubUsername) {
+          const uname = taskToEdit.githubUsername;
+          const av = taskToEdit.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${uname}`;
+          const pr = taskToEdit.githubProfile || `https://github.com/${uname}`;
+          setAssignees([
+            {
+              githubUsername: uname,
+              githubAvatar: av,
+              githubProfile: pr,
+              username: uname,
+              avatar: av,
+              profile: pr,
+            },
+          ]);
         } else {
-          setSelectedGithubUser(null);
+          setAssignees([]);
         }
       } else {
         // Reset form for creation
@@ -61,54 +105,23 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
         setDueDate('');
         setProgress(0);
         setDescription('');
-        setSelectedGithubUser(null);
-        setGithubSearchQuery('');
+        setAssignees([]);
       }
     }
-  }, [isOpen, taskToEdit]);
+  }, [isOpen, taskToEdit, fetchProjects]);
 
-  const fetchProjects = async () => {
-    try {
-      const res = await projectService.getProjects();
-      const list = res.data || res.projects || [];
-      setProjects(list);
-      if (list.length > 0 && !projectId) {
-        setProjectId(list[0]._id || list[0].id);
-      }
-    } catch (err) {
-      console.error('Failed to load projects for dropdown:', err);
-    }
+  const handleAddAssignee = (user) => {
+    setAssignees((prev) => [...prev, user]);
   };
 
-  // GitHub Search Debounce
-  useEffect(() => {
-    if (!githubSearchQuery.trim() || githubSearchQuery.trim().length < 2) {
-      setGithubSearchResults([]);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearchingGithub(true);
-      try {
-        let items = [];
-        try {
-          const res = await axios.get(`https://api.github.com/search/users?q=${encodeURIComponent(githubSearchQuery.trim())}`);
-          items = res.data?.items || [];
-        } catch (apiErr) {
-          // Fallback to server proxy
-          const res = await axios.get(`/api/projects/github/search?q=${encodeURIComponent(githubSearchQuery.trim())}`);
-          items = res.data?.items || [];
-        }
-        setGithubSearchResults(items.slice(0, 6));
-      } catch (err) {
-        console.error('Error searching GitHub users:', err);
-      } finally {
-        setIsSearchingGithub(false);
-      }
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [githubSearchQuery]);
+  const handleRemoveAssignee = (username) => {
+    setAssignees((prev) =>
+      prev.filter(
+        (a) =>
+          (a.githubUsername || a.username || a.login || '').toLowerCase() !== (username || '').toLowerCase()
+      )
+    );
+  };
 
   if (!isOpen) return null;
 
@@ -132,6 +145,22 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
     setLoading(true);
 
     try {
+      const formattedAssignees = assignees.map((a) => {
+        const u = (a.githubUsername || a.username || a.login || '').trim();
+        const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
+        const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
+        return {
+          githubUsername: u,
+          githubAvatar: av,
+          githubProfile: pr,
+          username: u,
+          avatar: av,
+          profile: pr,
+        };
+      });
+
+      const first = formattedAssignees[0];
+
       const payload = {
         title: title.trim(),
         project: projectId,
@@ -140,9 +169,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
         dueDate: dueDate || null,
         progress: Number(progress) || 0,
         description: description.trim(),
-        githubUsername: selectedGithubUser ? selectedGithubUser.login : '',
-        githubAvatar: selectedGithubUser ? selectedGithubUser.avatar_url : '',
-        githubProfile: selectedGithubUser ? selectedGithubUser.html_url : '',
+        assignees: formattedAssignees,
       };
 
       if (taskToEdit?._id) {
@@ -180,11 +207,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
               {taskToEdit ? 'Edit Task' : 'Create New Task'}
             </h2>
             <p className="mt-0.5 text-xs font-medium text-primary-500">
-              {taskToEdit ? 'Update task details and progress in MongoDB' : 'Add a new task to one of your projects'}
+              {taskToEdit ? 'Update task details and assignees in MongoDB' : 'Add a new task to one of your projects'}
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close modal"
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={18} />
@@ -286,84 +315,12 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
             </div>
           </div>
 
-          {/* Assigned To (GitHub Search Autocomplete) */}
-          <div className="relative">
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">Assigned To (GitHub Search)</label>
-            
-            {selectedGithubUser ? (
-              <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50/70 p-2">
-                <div className="flex items-center gap-2">
-                  <img
-                    src={selectedGithubUser.avatar_url}
-                    alt={selectedGithubUser.login}
-                    className="h-7 w-7 rounded-full border border-white object-cover"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-800">@{selectedGithubUser.login}</span>
-                    {selectedGithubUser.html_url && (
-                      <a
-                        href={selectedGithubUser.html_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ml-2 text-[10px] text-primary-600 hover:underline inline-flex items-center gap-0.5"
-                      >
-                        GitHub Profile <ExternalLink size={10} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedGithubUser(null)}
-                  className="rounded-full p-1 text-slate-400 hover:bg-white hover:text-slate-700"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <div className="relative">
-                <input
-                  type="text"
-                  value={githubSearchQuery}
-                  onChange={(e) => setGithubSearchQuery(e.target.value)}
-                  placeholder="Type GitHub username (e.g. abhi)..."
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 pr-9 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
-                />
-                <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                
-                {/* Search Results Dropdown */}
-                {githubSearchQuery.trim().length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
-                    {isSearchingGithub ? (
-                      <div className="p-3 text-center text-xs font-semibold text-slate-400">Searching GitHub...</div>
-                    ) : githubSearchResults.length === 0 ? (
-                      <div className="p-3 text-center text-xs text-slate-400">No GitHub users found</div>
-                    ) : (
-                      githubSearchResults.map((user) => (
-                        <button
-                          key={user.id || user.login}
-                          type="button"
-                          onClick={() => {
-                            setSelectedGithubUser(user);
-                            setGithubSearchQuery('');
-                            setGithubSearchResults([]);
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-indigo-50 transition"
-                        >
-                          <img
-                            src={user.avatar_url}
-                            alt={user.login}
-                            className="h-6 w-6 rounded-full object-cover"
-                          />
-                          <span className="text-xs font-bold text-slate-800">@{user.login}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {/* GitHub Multi-Assignee Search Component */}
+          <GitHubAssigneeSearch
+            assignees={assignees}
+            onAddAssignee={handleAddAssignee}
+            onRemoveAssignee={handleRemoveAssignee}
+          />
 
           {/* Progress (0-100) */}
           <div>

@@ -1,7 +1,5 @@
-// 1. Load environment variables before importing any config/app dependencies
-// const path = require('path');
-// require('dotenv').config({ path: path.join(__dirname, '.env') });
-
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 require('dotenv').config();
 console.log("MONGODB_URI:", process.env.MONGODB_URI ? "Loaded ✅" : "Not Loaded ❌");
 // Polyfill global crypto for Node 18 environments where mongoose 9 expects it

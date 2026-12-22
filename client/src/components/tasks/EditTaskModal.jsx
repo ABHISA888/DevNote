@@ -1,41 +1,90 @@
 import { useState, useEffect } from 'react';
 import { X, Pencil, Calendar } from 'lucide-react';
+import GitHubAssigneeSearch from './GitHubAssigneeSearch';
 
-const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW', 'NORMAL'];
-const STATUSES   = ['TODO', 'IN PROGRESS', 'REVIEW', 'COMPLETED'];
+/**
+ * 🎓 TEACHING MOMENT: Isolated Status & Multi-Assignee Editing in EditTaskModal
+ * 
+ * 1. Restricted Status Transitions: Status editing has been moved from inline table dropdowns
+ *    into this modal. This ensures status changes are deliberate, contextual, and auditable.
+ * 2. Multi-Assignee Search & Management: Reuses `GitHubAssigneeSearch` to allow adding or removing collaborators.
+ * 3. Accessibility: Closes on ESC key press and handles backdrop click events.
+ */
 
-const PRIORITY_STYLES = {
-  HIGH:   'bg-red-600 text-white',
-  MEDIUM: 'bg-blue-600 text-white',
-  LOW:    'bg-slate-600 text-white',
-  NORMAL: 'bg-slate-200 text-slate-700',
-};
+const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+const STATUSES = ['Todo', 'In Progress', 'Review', 'Completed'];
 
 const STATUS_PROGRESS = {
-  'TODO':       0,
-  'IN PROGRESS': 50,
-  'REVIEW':     80,
-  'COMPLETED':  100,
+  'Todo': 0,
+  'In Progress': 50,
+  'Review': 80,
+  'Completed': 100,
 };
 
 export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
   const [form, setForm] = useState({});
+  const [assignees, setAssignees] = useState([]);
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
+
+  // Close on ESC key press
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   // Sync form whenever task changes
   useEffect(() => {
     if (task) {
       setForm({
-        name:        task.name        ?? '',
-        description: task.description ?? '',
-        priority:    task.priority    ?? 'MEDIUM',
-        status:      task.status      ?? 'TODO',
-        dueDate:     task.dueDate     ?? '',
-        progress:    task.progress    ?? 0,
-        projectName: task.projectName ?? '',
+        title: task.title || task.name || '',
+        description: task.description || '',
+        priority: task.priority || 'Medium',
+        status: task.status || 'Todo',
+        dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
+        progress: typeof task.progress === 'number' ? task.progress : (task.status === 'Completed' ? 100 : 0),
+        projectName: task.project?.name || task.projectName || '',
       });
-      setTags(task.labels ?? []);
+      setTags(task.labels || []);
+
+      if (Array.isArray(task.assignees) && task.assignees.length > 0) {
+        setAssignees(
+          task.assignees.map((a) => {
+            const uname = a.githubUsername || a.username || a.login || '';
+            const av = a.githubAvatar || a.avatar || a.avatar_url || '';
+            const pr = a.githubProfile || a.profile || a.html_url || '';
+            return {
+              githubUsername: uname,
+              githubAvatar: av,
+              githubProfile: pr,
+              username: uname,
+              avatar: av,
+              profile: pr,
+            };
+          })
+        );
+      } else if (task.githubUsername) {
+        const uname = task.githubUsername;
+        const av = task.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${uname}`;
+        const pr = task.githubProfile || `https://github.com/${uname}`;
+        setAssignees([
+          {
+            githubUsername: uname,
+            githubAvatar: av,
+            githubProfile: pr,
+            username: uname,
+            avatar: av,
+            profile: pr,
+          },
+        ]);
+      } else {
+        setAssignees([]);
+      }
     }
   }, [task]);
 
@@ -44,7 +93,7 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
   const set = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const handleStatusChange = (newStatus) => {
-    set('status',   newStatus);
+    set('status', newStatus);
     set('progress', STATUS_PROGRESS[newStatus] ?? 0);
   };
 
@@ -54,6 +103,7 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
 
   const handleAddTag = (e) => {
     if (e.key === 'Enter' && tagInput.trim()) {
+      e.preventDefault();
       setTags((prev) => [...prev, tagInput.trim()]);
       setTagInput('');
     }
@@ -61,8 +111,42 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
 
   const handleRemoveTag = (tag) => setTags((prev) => prev.filter((t) => t !== tag));
 
+  const handleAddAssignee = (user) => {
+    setAssignees((prev) => [...prev, user]);
+  };
+
+  const handleRemoveAssignee = (username) => {
+    setAssignees((prev) =>
+      prev.filter(
+        (a) =>
+          (a.githubUsername || a.username || a.login || '').toLowerCase() !== (username || '').toLowerCase()
+      )
+    );
+  };
+
   const handleSave = () => {
-    onSave({ ...task, ...form, labels: tags });
+    const formattedAssignees = assignees.map((a) => {
+      const u = (a.githubUsername || a.username || a.login || '').trim();
+      const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
+      const pr = (a.githubProfile || a.profile || a.html_url || '').trim();
+      return {
+        githubUsername: u,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: u,
+        avatar: av,
+        profile: pr,
+      };
+    });
+
+    const first = formattedAssignees[0];
+
+    onSave({
+      ...task,
+      ...form,
+      labels: tags,
+      assignees: formattedAssignees,
+    });
     onClose();
   };
 
@@ -70,22 +154,24 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
     <div
       role="dialog"
       aria-modal="true"
+      aria-label="Edit Task"
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-      style={{ animation: 'fadeIn 150ms ease' }}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-in fade-in duration-150"
     >
-      <div
-        className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
-        style={{ animation: 'scaleIn 150ms ease' }}
-      >
+      <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl shadow-slate-900/20 border border-gray-100 animate-in zoom-in-95 duration-150">
+        
         {/* Header */}
         <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
           <div>
             <h2 className="text-lg font-bold text-slate-800">Edit Task</h2>
-            <p className="mt-0.5 text-xs font-medium text-primary-500">{task.id}</p>
+            <p className="mt-0.5 text-xs font-medium text-primary-500">
+              Task ID: {task._id || task.id}
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close modal"
             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X size={18} />
@@ -101,8 +187,8 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
             <div className="relative">
               <input
                 type="text"
-                value={form.name}
-                onChange={(e) => set('name', e.target.value)}
+                value={form.title}
+                onChange={(e) => set('title', e.target.value)}
                 className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 pr-9 text-sm font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
               />
               <Pencil size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -132,10 +218,9 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
               <label className="mb-1.5 block text-xs font-bold text-slate-700">Due Date</label>
               <div className="relative">
                 <input
-                  type="text"
+                  type="date"
                   value={form.dueDate}
                   onChange={(e) => set('dueDate', e.target.value)}
-                  placeholder="e.g. Oct 29, 2023"
                   className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 pr-9 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
                 />
                 <Calendar size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -146,40 +231,43 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
           {/* Priority */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-700">Priority</label>
-            <div className="flex overflow-hidden rounded-lg border border-gray-200">
-              {PRIORITIES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => set('priority', p)}
-                  className={`flex-1 py-2 text-[11px] font-bold transition ${
-                    form.priority === p ? PRIORITY_STYLES[p] : 'bg-white text-slate-500 hover:bg-slate-50'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
+            <div className="grid grid-cols-4 gap-2">
+              {PRIORITIES.map((p) => {
+                const active = form.priority === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => set('priority', p)}
+                    className={`rounded-lg border border-gray-200 py-2 text-xs font-bold transition ${
+                      active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Status */}
+          {/* Status (Restricted to Modal Editing) */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-700">Status</label>
             <div className="grid grid-cols-4 gap-2">
               {STATUSES.map((s) => {
                 const active = form.status === s;
                 const colorMap = {
-                  'TODO':        active ? 'bg-slate-600 text-white' : 'bg-white text-slate-500',
-                  'IN PROGRESS': active ? 'bg-indigo-600 text-white' : 'bg-white text-slate-500',
-                  'REVIEW':      active ? 'bg-purple-600 text-white' : 'bg-white text-slate-500',
-                  'COMPLETED':   active ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500',
+                  'Todo': active ? 'bg-slate-700 text-white' : 'bg-white text-slate-600',
+                  'In Progress': active ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600',
+                  'Review': active ? 'bg-amber-600 text-white' : 'bg-white text-slate-600',
+                  'Completed': active ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600',
                 };
                 return (
                   <button
                     key={s}
                     type="button"
                     onClick={() => handleStatusChange(s)}
-                    className={`rounded-lg border border-gray-200 py-2 text-[10px] font-bold transition ${colorMap[s]}`}
+                    className={`rounded-lg border border-gray-200 py-2 text-[11px] font-bold transition ${colorMap[s]}`}
                   >
                     {s}
                   </button>
@@ -187,6 +275,13 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
               })}
             </div>
           </div>
+
+          {/* GitHub Multi-Assignees */}
+          <GitHubAssigneeSearch
+            assignees={assignees}
+            onAddAssignee={handleAddAssignee}
+            onRemoveAssignee={handleRemoveAssignee}
+          />
 
           {/* Progress */}
           <div>
@@ -199,7 +294,11 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
               min={0}
               max={100}
               value={form.progress}
-              onChange={(e) => set('progress', Number(e.target.value))}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                set('progress', val);
+                if (val === 100) set('status', 'Completed');
+              }}
               className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-gray-200 accent-indigo-600"
             />
           </div>
@@ -222,8 +321,8 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleAddTag}
-                placeholder="Add tag..."
-                className="flex-1 min-w-[80px] bg-transparent text-xs text-slate-600 placeholder-slate-400 outline-none"
+                placeholder="Add tag and press Enter..."
+                className="flex-1 min-w-[120px] bg-transparent text-xs text-slate-600 placeholder-slate-400 outline-none"
               />
             </div>
           </div>
@@ -248,11 +347,6 @@ export default function EditTaskModal({ isOpen, task, onClose, onSave }) {
           </button>
         </div>
       </div>
-
-      <style>{`
-        @keyframes fadeIn  { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }
-      `}</style>
     </div>
   );
 }

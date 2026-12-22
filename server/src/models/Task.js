@@ -12,6 +12,18 @@ const mongoose = require('mongoose');
  * 3. Pre-save Hooks: Automatically manage completion dates when status transitions to 'Completed'.
  * 4. Indexes: Index project and user IDs to optimize query performance when rendering kanban boards.
  */
+const AssigneeSchema = new mongoose.Schema(
+  {
+    githubUsername: { type: String, trim: true, default: '' },
+    githubAvatar: { type: String, trim: true, default: '' },
+    githubProfile: { type: String, trim: true, default: '' },
+    username: { type: String, trim: true, default: '' },
+    avatar: { type: String, trim: true, default: '' },
+    profile: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
 const TaskSchema = new mongoose.Schema(
   {
     title: {
@@ -98,6 +110,18 @@ const TaskSchema = new mongoose.Schema(
       min: [0, 'Progress cannot be less than 0'],
       max: [100, 'Progress cannot exceed 100'],
     },
+    /**
+     * 🎓 TEACHING MOMENT: Storing Multiple Assignees as an Embedded Array
+     * 
+     * In DevNote, tasks can be assigned to multiple GitHub collaborators.
+     * We store assignees as an array of embedded subdocuments ({ username, avatar, profile }).
+     * Storing them directly in the Task document avoids extra joins/populates while preserving
+     * external GitHub identity data.
+     * 
+     * For backward compatibility, legacy single-assignee fields (githubUsername, githubAvatar, githubProfile)
+     * are synchronized automatically in a pre-save hook.
+     */
+    assignees: [AssigneeSchema],
     githubUsername: {
       type: String,
       default: '',
@@ -128,7 +152,7 @@ TaskSchema.index({ project: 1, createdAt: -1 });
 TaskSchema.index({ user: 1 });
 TaskSchema.index({ assignedTo: 1 });
 
-// Pre-save hook to update completion timestamp automatically
+// Pre-save hook to update completion timestamp and normalize assignees automatically
 TaskSchema.pre('save', function () {
   if (this.isModified('status')) {
     if (this.status === 'Completed' && !this.completedAt) {
@@ -137,7 +161,78 @@ TaskSchema.pre('save', function () {
       this.completedAt = null;
     }
   }
+
+  // Normalize assignees array and sync legacy fields
+  if (Array.isArray(this.assignees) && this.assignees.length > 0) {
+    const seen = new Set();
+    const validAssignees = [];
+
+    for (const item of this.assignees) {
+      if (!item) continue;
+      const uname = (item.githubUsername || item.username || item.login || '').trim();
+      if (!uname || seen.has(uname.toLowerCase())) continue;
+
+      seen.add(uname.toLowerCase());
+
+      const av = (item.githubAvatar || item.avatar || item.avatar_url || '').trim();
+      const pr = (item.githubProfile || item.profile || item.html_url || '').trim();
+
+      validAssignees.push({
+        githubUsername: uname,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: uname,
+        avatar: av,
+        profile: pr,
+      });
+    }
+
+    this.assignees = validAssignees;
+    this.markModified('assignees');
+
+    if (validAssignees.length > 0) {
+      this.githubUsername = validAssignees[0].githubUsername;
+      this.githubAvatar = validAssignees[0].githubAvatar;
+      this.githubProfile = validAssignees[0].githubProfile;
+    } else {
+      this.githubUsername = '';
+      this.githubAvatar = '';
+      this.githubProfile = '';
+    }
+  } else if (this.isNew && this.githubUsername && this.githubUsername.trim()) {
+    // Only fallback for legacy single assignee if creating a brand new task
+    const uname = this.githubUsername.trim();
+    const av = (this.githubAvatar || '').trim();
+    const pr = (this.githubProfile || '').trim();
+
+    this.assignees = [
+      {
+        githubUsername: uname,
+        githubAvatar: av,
+        githubProfile: pr,
+        username: uname,
+        avatar: av,
+        profile: pr,
+      },
+    ];
+    this.markModified('assignees');
+  } else {
+    this.assignees = this.assignees || [];
+    if (this.assignees.length === 0) {
+      this.githubUsername = '';
+      this.githubAvatar = '';
+      this.githubProfile = '';
+    }
+  }
 });
+
+// Ensure Task model is re-compiled cleanly if cached
+if (mongoose.models && mongoose.models.Task) {
+  delete mongoose.models.Task;
+}
+if (mongoose.modelSchemas && mongoose.modelSchemas.Task) {
+  delete mongoose.modelSchemas.Task;
+}
 
 const Task = mongoose.model('Task', TaskSchema);
 

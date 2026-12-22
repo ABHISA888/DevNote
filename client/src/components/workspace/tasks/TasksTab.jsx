@@ -2,13 +2,17 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import TaskHeader from './TaskHeader';
 import TaskStatistics from './TaskStatistics';
-import TaskTable      from '../../tasks/TaskTable';
+import TaskTable from '../../tasks/TaskTable';
 import CreateTaskModal from '../../tasks/CreateTaskModal';
+import TaskDetailsModal from '../../tasks/TaskDetailsModal';
 import { taskService } from '../../../services/api/taskService';
 
 /**
- * 🎓 TEACHING MOMENT: TasksTab.jsx
- * Unified, database-driven container for Task Management in DevNote.
+ * 🎓 TEACHING MOMENT: TasksTab.jsx Container Architecture
+ * 
+ * Manages task list data, search filtering, statistics calculations, and modal states:
+ * - `TaskDetailsModal`: Opened on row click for inspecting task details without extra API roundtrips.
+ * - `CreateTaskModal`: Handles both task creation and editing with multi-assignee support.
  */
 export default function TasksTab({ project }) {
   const [tasks, setTasks] = useState([]);
@@ -16,6 +20,7 @@ export default function TasksTab({ project }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState(null);
+  const [selectedTaskForDetails, setSelectedTaskForDetails] = useState(null);
 
   // Fetch tasks from MongoDB backend
   const fetchTasks = useCallback(async () => {
@@ -62,6 +67,11 @@ export default function TasksTab({ project }) {
     setIsModalOpen(true);
   };
 
+  // Handle Select Task for Task Details View
+  const handleSelectTask = (task) => {
+    setSelectedTaskForDetails(task);
+  };
+
   // Handle Create Task (opens modal)
   const handleNewTask = () => {
     setTaskToEdit(null);
@@ -84,13 +94,16 @@ export default function TasksTab({ project }) {
     }
   };
 
-  // STEP 8: Real-Time Dynamic Search Filtering
+  // STEP 8: Real-Time Dynamic Search Filtering (checks title, description, project, and assignees)
   const filteredTasks = tasks.filter((t) => {
     const q = searchQuery.toLowerCase();
     const titleMatch = (t.title || t.name || '').toLowerCase().includes(q);
     const descMatch = (t.description || '').toLowerCase().includes(q);
     const projMatch = (t.project?.name || t.projectName || '').toLowerCase().includes(q);
-    const userMatch = (t.githubUsername || t.assignedTo?.name || '').toLowerCase().includes(q);
+    const userMatch =
+      (t.githubUsername || t.assignedTo?.name || '').toLowerCase().includes(q) ||
+      (Array.isArray(t.assignees) &&
+        t.assignees.some((a) => (a.username || a.login || '').toLowerCase().includes(q)));
     return titleMatch || descMatch || projMatch || userMatch;
   });
 
@@ -126,9 +139,18 @@ export default function TasksTab({ project }) {
       <TaskTable
         tasks={filteredTasks}
         loading={loading}
+        onSelectTask={handleSelectTask}
         onEdit={handleEditTask}
         onDelete={handleDeleteTask}
         onUpdateProgress={handleUpdateProgress}
+      />
+
+      {/* Task Details Modal View */}
+      <TaskDetailsModal
+        isOpen={Boolean(selectedTaskForDetails)}
+        task={selectedTaskForDetails}
+        onClose={() => setSelectedTaskForDetails(null)}
+        onEdit={handleEditTask}
       />
 
       {/* Create / Edit Task Modal */}

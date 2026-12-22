@@ -19,11 +19,16 @@ exports.searchGithubUsers = async (req, res) => {
       });
     }
 
+    const headers = {
+      'Accept': 'application/vnd.github.v3+json',
+      'User-Agent': 'DevNote-App',
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers['Authorization'] = `token ${process.env.GITHUB_TOKEN}`;
+    }
+
     const response = await axios.get(`https://api.github.com/search/users?q=${encodeURIComponent(q)}`, {
-      headers: {
-        'Accept': 'application/vnd.github.v3+json',
-        'User-Agent': 'DevNote-App',
-      },
+      headers,
     });
 
     return res.status(200).json({
