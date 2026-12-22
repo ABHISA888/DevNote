@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const { checkProjectAccess } = require('../utils/roleHelper');
 
@@ -6,7 +7,19 @@ const { checkProjectAccess } = require('../utils/roleHelper');
 // 404/403 responses, then exposes the document as req.project.
 const requireProjectRole = (requiredRole, paramName = 'projectId') => async (req, res, next) => {
   try {
-    const project = await Project.findById(req.params[paramName]);
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.',
+      });
+    }
+
+    const projectId = req.params[paramName];
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({ success: false, message: 'Invalid project ID format' });
+    }
+
+    const project = await Project.findById(projectId);
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }

@@ -1,9 +1,62 @@
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const axios = require('axios');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
 const crypto = require('crypto');
-const { checkProjectAccess } = require('../utils/roleHelper');
+const { checkProjectAccess, getAuthorizedProjectIds } = require('../utils/roleHelper');
+
+const ALLOWED_PROJECT_UPDATE_FIELDS = [
+  'name',
+  'description',
+  'category',
+  'visibility',
+  'isFavorite',
+  'isPinned',
+  'templateId',
+  'themeColor',
+  'techStack',
+  'priority',
+  'estimatedDuration',
+  'githubUrl',
+  'figmaUrl',
+  'apiDocUrl',
+  'postmanUrl',
+  'deploymentUrl',
+  'startDate',
+  'deadline',
+  'reminderToggle',
+  'reminderDaysBefore',
+  'teamMembers',
+  'status',
+  'readme',
+  'githubStats',
+  'githubRelease',
+  'repositoryCreatedAt',
+  'lastPushAt',
+  'defaultBranch',
+  'openIssues',
+  'stars',
+  'forks',
+  'watchers',
+  'primaryLanguage',
+  'license',
+  'ownerAvatar',
+  'ownerName',
+  'latestCommitDate',
+  'latestCommitMessage',
+  'latestCommitSha',
+  'tasks',
+];
+
+const sanitizeProjectForRole = async (project, userId) => {
+  if (!project) return project;
+  const isOwner = await checkProjectAccess(project, userId, 'Owner');
+  if (isOwner) return project;
+  const obj = project.toObject ? project.toObject() : { ...project };
+  delete obj.inviteToken;
+  return obj;
+};
 
 
 function parseGithubUrl(url) {
@@ -51,6 +104,13 @@ async function fetchReadme(owner, repo) {
  */
 exports.createProject = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
     const {
       name,
       description,
@@ -309,7 +369,7 @@ exports.createProject = async (req, res, next) => {
             githubAvatar: tm.githubAvatar,
             githubUrl: tm.githubUrl || `https://github.com/${tm.githubUsername}`,
             displayName: tm.displayName || tm.githubUsername,
-            role: tm.role || 'Viewer'
+            role: ['Owner', 'Editor', 'Viewer'].includes(tm.role) ? tm.role : 'Viewer'
           });
         } catch (err) {
           console.error('Failed to seed team member during project creation:', err.message);
@@ -360,22 +420,29 @@ exports.createProject = async (req, res, next) => {
  */
 exports.getProjects = async (req, res, next) => {
   try {
-    const teamMemberships = await TeamMember.find({ user: req.user._id }).select('project');
-    const joinedProjectIds = teamMemberships.map(tm => tm.project);
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    const authorizedProjectIds = await getAuthorizedProjectIds(req.user._id);
 
     const projects = await Project.find({
-      $or: [
-        { owner: req.user._id },
-        { _id: { $in: joinedProjectIds } }
-      ]
+      _id: { $in: authorizedProjectIds }
     })
       .populate('owner', 'name email avatar')
       .sort({ createdAt: -1 });
+
+    const sanitizedProjects = await Promise.all(
+      projects.map((project) => sanitizeProjectForRole(project, req.user._id))
+    );
     
     return res.status(200).json({
       success: true,
-      count: projects.length,
-      data: projects
+      count: sanitizedProjects.length,
+      data: sanitizedProjects
     });
   } catch (error) {
     console.error(`Error inside getProjects controller: ${error.message}`);
@@ -393,6 +460,20 @@ exports.getProjects = async (req, res, next) => {
  */
 exports.getProjectById = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id).populate('owner', 'name email avatar');
 
     if (!project) {
@@ -411,10 +492,12 @@ exports.getProjectById = async (req, res, next) => {
       });
     }
 
+    const sanitizedProject = await sanitizeProjectForRole(project, req.user._id);
+
     return res.status(200).json({
       success: true,
-      project: project,
-      data: project,
+      project: sanitizedProject,
+      data: sanitizedProject,
     });
   } catch (error) {
     console.error(`Error inside getProjectById controller: ${error.message}`);
@@ -438,6 +521,27 @@ exports.getProjectById = async (req, res, next) => {
  */
 exports.updateProject = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid request body',
+      });
+    }
+
     let project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -456,18 +560,30 @@ exports.updateProject = async (req, res, next) => {
       });
     }
 
-    // Prevent modifying the owner field manually
-    delete req.body.owner;
+    // Build allowlisted updates inside $set to prevent modifying owner, inviteToken,
+    // _id, or injecting MongoDB update operators ($set, $unset, etc.).
+    const sanitizedUpdates = {};
+    for (const field of ALLOWED_PROJECT_UPDATE_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field) && req.body[field] !== undefined) {
+        sanitizedUpdates[field] = req.body[field];
+      }
+    }
 
-    project = await Project.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    project = await Project.findByIdAndUpdate(
+      req.params.id,
+      { $set: sanitizedUpdates },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    const sanitizedProject = await sanitizeProjectForRole(project, req.user._id);
 
     return res.status(200).json({
       success: true,
       message: 'Project updated successfully',
-      data: project,
+      data: sanitizedProject,
     });
   } catch (error) {
     console.error(`Error inside updateProject controller: ${error.message}`);
@@ -477,6 +593,12 @@ exports.updateProject = async (req, res, next) => {
         success: false,
         message: 'Validation Error',
         errors: messages
+      });
+    }
+    if (error.name === 'CastError') {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid format for field: ${error.path}`,
       });
     }
     return res.status(500).json({
@@ -493,6 +615,20 @@ exports.updateProject = async (req, res, next) => {
  */
 exports.deleteProject = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -519,6 +655,12 @@ exports.deleteProject = async (req, res, next) => {
     });
   } catch (error) {
     console.error(`Error inside deleteProject controller: ${error.message}`);
+    if (error.name === 'CastError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
     return res.status(500).json({
       success: false,
       message: 'Internal Server Error',
@@ -533,6 +675,20 @@ exports.deleteProject = async (req, res, next) => {
  */
 exports.pinProject = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -554,13 +710,21 @@ exports.pinProject = async (req, res, next) => {
     project.isPinned = !project.isPinned;
     await project.save();
 
+    const sanitizedProject = await sanitizeProjectForRole(project, req.user._id);
+
     return res.status(200).json({
       success: true,
       message: `Project ${project.isPinned ? 'pinned' : 'unpinned'} successfully`,
-      data: project,
+      data: sanitizedProject,
     });
   } catch (error) {
     console.error(`Error inside pinProject controller: ${error.message}`);
+    if (error.name === 'CastError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
     return res.status(500).json({
       success: false,
       message: 'Internal Server Error',
@@ -575,6 +739,20 @@ exports.pinProject = async (req, res, next) => {
  */
 exports.favoriteProject = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -596,13 +774,21 @@ exports.favoriteProject = async (req, res, next) => {
     project.isFavorite = !project.isFavorite;
     await project.save();
 
+    const sanitizedProject = await sanitizeProjectForRole(project, req.user._id);
+
     return res.status(200).json({
       success: true,
       message: `Project ${project.isFavorite ? 'favorited' : 'unfavorited'} successfully`,
-      data: project,
+      data: sanitizedProject,
     });
   } catch (error) {
     console.error(`Error inside favoriteProject controller: ${error.message}`);
+    if (error.name === 'CastError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
     return res.status(500).json({
       success: false,
       message: 'Internal Server Error',
@@ -704,6 +890,20 @@ exports.getGithubRepoInfo = async (req, res, next) => {
  */
 exports.getProjectReadme = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication failed. User session not found.'
+      });
+    }
+
+    if (typeof req.params.id !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format'
+      });
+    }
+
     const project = await Project.findById(req.params.id);
     if (!project) {
       return res.status(404).json({
@@ -764,6 +964,14 @@ exports.getProjectReadme = async (req, res, next) => {
  */
 exports.getWorkspaceInviteLink = async (req, res, next) => {
   try {
+    if (!req.user || !req.user._id) {
+      return res.status(401).json({ success: false, message: 'Authentication failed. User session not found.' });
+    }
+
+    if (typeof req.params.projectId !== 'string' || !mongoose.Types.ObjectId.isValid(req.params.projectId)) {
+      return res.status(400).json({ success: false, message: 'Invalid project ID format' });
+    }
+
     const project = await Project.findById(req.params.projectId);
     
     if (!project) {

@@ -1,4 +1,5 @@
 const axios = require('axios');
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
@@ -52,6 +53,13 @@ exports.searchGithubUsers = async (req, res) => {
 exports.getTeam = async (req, res) => {
   try {
     const { projectId } = req.params;
+
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
 
     const project = await Project.findById(projectId).populate('owner');
     if (!project) {
@@ -112,10 +120,24 @@ exports.inviteTeamMember = async (req, res) => {
     const { projectId } = req.params;
     const { githubUsername, role } = req.body;
 
-    if (!githubUsername || githubUsername.trim() === '') {
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
+    if (!githubUsername || typeof githubUsername !== 'string' || githubUsername.trim() === '') {
       return res.status(400).json({
         success: false,
         message: 'GitHub Username is required',
+      });
+    }
+
+    if (role !== undefined && !['Owner', 'Editor', 'Viewer'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid role level',
       });
     }
 
@@ -214,6 +236,20 @@ exports.updateTeamMemberRole = async (req, res) => {
     const { projectId, memberId } = req.params;
     const { role } = req.body;
 
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
+    if (typeof memberId !== 'string' || !mongoose.Types.ObjectId.isValid(memberId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid team member ID format',
+      });
+    }
+
     if (!['Owner', 'Editor', 'Viewer'].includes(role)) {
       return res.status(400).json({
         success: false,
@@ -280,6 +316,20 @@ exports.updateTeamMemberRole = async (req, res) => {
 exports.removeTeamMember = async (req, res) => {
   try {
     const { projectId, memberId } = req.params;
+
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
+    if (typeof memberId !== 'string' || !mongoose.Types.ObjectId.isValid(memberId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid team member ID format',
+      });
+    }
 
     const project = await Project.findById(projectId);
     if (!project) {
