@@ -1,7 +1,22 @@
 const Task = require('../models/Task');
 const Project = require('../models/Project');
 const mongoose = require('mongoose');
-const { checkProjectAccess } = require('../utils/roleHelper');
+const { checkProjectAccess, getAuthorizedProjectIds } = require('../utils/roleHelper');
+
+const ALLOWED_TASK_UPDATE_FIELDS = [
+  'title',
+  'description',
+  'status',
+  'priority',
+  'startDate',
+  'dueDate',
+  'estimatedHours',
+  'actualHours',
+  'labels',
+  'attachments',
+  'progress',
+  'isArchived',
+];
 
 /**
  * 🎓 TEACHING MOMENT: Express Async Controllers & Authorization Checks
@@ -123,18 +138,34 @@ exports.getTasks = async (req, res, next) => {
 
     const filter = { isArchived: false };
 
-    if (req.query.projectId) {
-      if (mongoose.Types.ObjectId.isValid(req.query.projectId)) {
-        filter.project = req.query.projectId;
+    if (req.query.projectId !== undefined) {
+      if (typeof req.query.projectId !== 'string' || !mongoose.Types.ObjectId.isValid(req.query.projectId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid project ID format.',
+        });
       }
+
+      const parentProject = await Project.findById(req.query.projectId);
+      if (!parentProject) {
+        return res.status(404).json({
+          success: false,
+          message: 'Project not found.',
+        });
+      }
+
+      const hasAccess = await checkProjectAccess(parentProject, req.user._id, 'Viewer');
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access Forbidden: You do not have permission to view tasks for this project.',
+        });
+      }
+
+      filter.project = parentProject._id;
     } else {
-      // Include workspaces the user joined, not only those they own.
-      const TeamMember = require('../models/TeamMember');
-      const memberships = await TeamMember.find({ user: req.user._id }).select('project');
-      const projectIds = memberships.map((membership) => membership.project);
-      const ownedProjects = await Project.find({ owner: req.user._id }).select('_id');
-      projectIds.push(...ownedProjects.map((project) => project._id));
-      filter.$or = [{ user: req.user._id }, { project: { $in: projectIds } }];
+      const authorizedProjectIds = await getAuthorizedProjectIds(req.user._id);
+      filter.project = { $in: authorizedProjectIds };
     }
 
     const tasks = await Task.find(filter)
@@ -200,7 +231,7 @@ exports.createTask = async (req, res, next) => {
     }
 
     // Fail-Fast Validation: Title and Project are required
-    if (!title || title.trim() === '') {
+    if (!title || typeof title !== 'string' || title.trim() === '') {
       return res.status(400).json({
         success: false,
         message: 'Validation Error: Task title is required.',
@@ -215,11 +246,20 @@ exports.createTask = async (req, res, next) => {
     }
 
     // Verify valid MongoDB ObjectId format for project
-    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid project ID format.',
       });
+    }
+
+    if (assignedTo !== undefined && assignedTo !== null && assignedTo !== '') {
+      if (typeof assignedTo !== 'string' || !mongoose.Types.ObjectId.isValid(assignedTo)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid assignedTo user ID format.',
+        });
+      }
     }
 
     // Check if the parent Project exists
@@ -263,18 +303,18 @@ exports.createTask = async (req, res, next) => {
 
     // Validate, deduplicate, and normalize assignees list
     let normalizedAssignees = validateAndNormalizeAssignees(assignees);
-    if (normalizedAssignees.length === 0 && githubUsername && githubUsername.trim()) {
-      const uname = githubUsername.trim();
-      const av = (githubAvatar || '').trim();
-      const pr = (githubProfile || '').trim();
+    const safeGithubUsername = typeof githubUsername === 'string' ? githubUsername.trim() : '';
+    const safeGithubAvatar = typeof githubAvatar === 'string' ? githubAvatar.trim() : '';
+    const safeGithubProfile = typeof githubProfile === 'string' ? githubProfile.trim() : '';
+    if (normalizedAssignees.length === 0 && safeGithubUsername) {
       normalizedAssignees = [
         {
-          githubUsername: uname,
-          githubAvatar: av,
-          githubProfile: pr,
-          username: uname,
-          avatar: av,
-          profile: pr,
+          githubUsername: safeGithubUsername,
+          githubAvatar: safeGithubAvatar,
+          githubProfile: safeGithubProfile,
+          username: safeGithubUsername,
+          avatar: safeGithubAvatar,
+          profile: safeGithubProfile,
         },
       ];
     }
@@ -285,13 +325,13 @@ exports.createTask = async (req, res, next) => {
     // Construct task document
     const newTask = new Task({
       title: title.trim(),
-      description: description ? description.trim() : '',
+      description: typeof description === 'string' ? description.trim() : '',
       status: status || 'Todo',
       priority: priority || 'Medium',
-      project: projectId,
+      project: parentProject._id,
       user: req.user._id,
       createdBy: req.user._id,
-      assignedTo: (assignedTo && mongoose.Types.ObjectId.isValid(assignedTo)) ? assignedTo : null,
+      assignedTo: (typeof assignedTo === 'string' && mongoose.Types.ObjectId.isValid(assignedTo)) ? assignedTo : null,
       startDate: startDate || null,
       dueDate: dueDate || null,
       estimatedHours: estimatedHours || 0,
@@ -300,9 +340,9 @@ exports.createTask = async (req, res, next) => {
       attachments: Array.isArray(attachments) ? attachments : [],
       progress: typeof progress === 'number' ? progress : (status === 'Completed' ? 100 : 0),
       assignees: normalizedAssignees,
-      githubUsername: normalizedAssignees[0]?.githubUsername || githubUsername || '',
-      githubAvatar: normalizedAssignees[0]?.githubAvatar || githubAvatar || '',
-      githubProfile: normalizedAssignees[0]?.githubProfile || githubProfile || '',
+      githubUsername: normalizedAssignees[0]?.githubUsername || safeGithubUsername,
+      githubAvatar: normalizedAssignees[0]?.githubAvatar || safeGithubAvatar,
+      githubProfile: normalizedAssignees[0]?.githubProfile || safeGithubProfile,
     });
 
     // 3. STAGE: Task before save
@@ -366,7 +406,7 @@ exports.getProjectTasks = async (req, res, next) => {
 
     const { projectId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(projectId)) {
+    if (typeof projectId !== 'string' || !mongoose.Types.ObjectId.isValid(projectId)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid project ID format.',
@@ -374,7 +414,7 @@ exports.getProjectTasks = async (req, res, next) => {
     }
 
     // Verify parent project exists
-    const parentProject = await Project.findById(projectId);
+    const parentProject = req.project || (await Project.findById(projectId));
     if (!parentProject) {
       return res.status(404).json({
         success: false,
@@ -433,7 +473,7 @@ exports.getTaskById = async (req, res, next) => {
 
     const { taskId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
+    if (typeof taskId !== 'string' || !mongoose.Types.ObjectId.isValid(taskId)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid task ID format.',
@@ -508,10 +548,17 @@ exports.updateTask = async (req, res, next) => {
 
     const { taskId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
+    if (typeof taskId !== 'string' || !mongoose.Types.ObjectId.isValid(taskId)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid task ID format.',
+      });
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid request body.',
       });
     }
 
@@ -542,7 +589,7 @@ exports.updateTask = async (req, res, next) => {
     }
 
     // Validate enum fields if updated
-    if (req.body.status) {
+    if (req.body.status !== undefined) {
       const validStatuses = ['Todo', 'In Progress', 'Review', 'Completed'];
       if (!validStatuses.includes(req.body.status)) {
         return res.status(400).json({
@@ -552,7 +599,7 @@ exports.updateTask = async (req, res, next) => {
       }
     }
 
-    if (req.body.priority) {
+    if (req.body.priority !== undefined) {
       const validPriorities = ['Low', 'Medium', 'High', 'Critical'];
       if (!validPriorities.includes(req.body.priority)) {
         return res.status(400).json({
@@ -562,32 +609,60 @@ exports.updateTask = async (req, res, next) => {
       }
     }
 
+    if (req.body.assignedTo !== undefined) {
+      if (req.body.assignedTo === null || req.body.assignedTo === '') {
+        task.assignedTo = null;
+      } else if (
+        typeof req.body.assignedTo === 'string' &&
+        mongoose.Types.ObjectId.isValid(req.body.assignedTo)
+      ) {
+        task.assignedTo = req.body.assignedTo;
+      } else {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid assignedTo user ID format.',
+        });
+      }
+    }
+
+    // Apply only explicitly allowlisted mutable task fields; protected fields
+    // (project, user, createdBy, _id, completedAt, timestamps) are never copied.
+    for (const field of ALLOWED_TASK_UPDATE_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field) && req.body[field] !== undefined) {
+        task[field] = req.body[field];
+      }
+    }
+
     // Handle assignees update if provided
     if (Array.isArray(req.body.assignees)) {
       console.log('Update req.body.assignees:', req.body.assignees);
       const sanitizedAssignees = validateAndNormalizeAssignees(req.body.assignees);
-      req.body.assignees = sanitizedAssignees;
+      task.assignees = sanitizedAssignees;
+      task.markModified('assignees');
 
       if (sanitizedAssignees.length > 0) {
-        req.body.githubUsername = sanitizedAssignees[0].githubUsername;
-        req.body.githubAvatar = sanitizedAssignees[0].githubAvatar;
-        req.body.githubProfile = sanitizedAssignees[0].githubProfile;
+        task.githubUsername = sanitizedAssignees[0].githubUsername;
+        task.githubAvatar = sanitizedAssignees[0].githubAvatar;
+        task.githubProfile = sanitizedAssignees[0].githubProfile;
       } else {
-        req.body.githubUsername = '';
-        req.body.githubAvatar = '';
-        req.body.githubProfile = '';
+        task.githubUsername = '';
+        task.githubAvatar = '';
+        task.githubProfile = '';
       }
-    }
-
-    // Prevent modifying the parent project or creator fields
-    delete req.body.project;
-    delete req.body.user;
-    delete req.body.createdBy;
-
-    // Apply updates and trigger Mongoose validators & pre-save hooks
-    Object.assign(task, req.body);
-    if (Array.isArray(req.body.assignees)) {
-      task.markModified('assignees');
+    } else if (
+      req.body.githubUsername !== undefined ||
+      req.body.githubAvatar !== undefined ||
+      req.body.githubProfile !== undefined
+    ) {
+      if (req.body.githubUsername !== undefined) {
+        task.githubUsername = typeof req.body.githubUsername === 'string' ? req.body.githubUsername.trim() : '';
+      }
+      if (req.body.githubAvatar !== undefined) {
+        task.githubAvatar = typeof req.body.githubAvatar === 'string' ? req.body.githubAvatar.trim() : '';
+      }
+      if (req.body.githubProfile !== undefined) {
+        task.githubProfile = typeof req.body.githubProfile === 'string' ? req.body.githubProfile.trim() : '';
+      }
     }
 
     const updatedTask = await task.save();
@@ -638,7 +713,7 @@ exports.deleteTask = async (req, res, next) => {
 
     const { taskId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(taskId)) {
+    if (typeof taskId !== 'string' || !mongoose.Types.ObjectId.isValid(taskId)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid task ID format.',
