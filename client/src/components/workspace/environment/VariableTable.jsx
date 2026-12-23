@@ -9,7 +9,14 @@ import { Variable } from 'lucide-react';
  * Using divs/grids for tables is an anti-pattern that breaks accessibility (screen readers
  * rely on `<th>`, `<tr>`, `<td>` semantics to describe rows and columns).
  */
-export default function VariableTable({ variables, onEdit, onDelete }) {
+export default function VariableTable({
+  variables,
+  projectId,
+  isOwner = false,
+  canEdit = false,
+  onEdit,
+  onDelete,
+}) {
   if (variables.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 rounded-xl border-2 border-dashed border-gray-200 bg-slate-50/50">
@@ -52,6 +59,9 @@ export default function VariableTable({ variables, onEdit, onDelete }) {
             <VariableRow
               key={variable._id || variable.id}
               variable={variable}
+              projectId={projectId}
+              isOwner={isOwner}
+              canEdit={canEdit}
               onEdit={onEdit}
               onDelete={onDelete}
             />

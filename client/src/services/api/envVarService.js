@@ -19,5 +19,10 @@ export const envVarService = {
   deleteEnvVar: async (projectId, envVarId) => {
     const response = await api.delete(`/projects/${projectId}/envvars/${envVarId}`);
     return response.data;
+  },
+
+  revealEnvVar: async (projectId, envVarId) => {
+    const response = await api.post(`/projects/${projectId}/envvars/${envVarId}/reveal`);
+    return response.data;
   }
 };
