@@ -1,23 +1,26 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import AuthLayout from '../../components/auth/AuthLayout';
 import AuthCard from '../../components/auth/AuthCard';
+import AuthHeader from '../../components/auth/AuthHeader';
+import TextInput from '../../components/auth/TextInput';
+import PasswordInput from '../../components/auth/PasswordInput';
 import { getPostAuthRedirect } from '../../utils/inviteRedirect';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  
+
   const { login, googleLogin, getCurrentUser, isAuthenticated } = useAuth();
 
   useEffect(() => {
-    // If the user is already authenticated (e.g. they visited /login while logged in)
-    // redirect them to their intended destination or dashboard.
     if (isAuthenticated) {
       const redirectUrl = getPostAuthRedirect();
       navigate(redirectUrl, { replace: true });
@@ -35,9 +38,7 @@ export default function LoginPage() {
       getCurrentUser()
         .then((user) => {
           if (user) {
-            toast.success('Signed in successfully with Google!', {
-              icon: '🔑',
-            });
+            toast.success('Signed in successfully with Google!');
             const redirectUrl = getPostAuthRedirect();
             sessionStorage.removeItem('redirectUrl');
             navigate(redirectUrl, { replace: true });
@@ -70,21 +71,31 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const email = e.target.email.value;
-    const password = e.target.password.value;
+    const trimmedEmail = email.trim();
+    const nextErrors = {};
 
-    if (!email || !password) {
-      toast.error('Please enter both email and password');
+    if (!trimmedEmail) {
+      nextErrors.email = 'Email address is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = 'Please enter a valid email address';
+    }
+
+    if (!password) {
+      nextErrors.password = 'Password is required';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toast.error('Please check your email and password');
       return;
     }
 
+    setFieldErrors({});
     setIsLoading(true);
     try {
-      const result = await login(email, password);
+      const result = await login(trimmedEmail, password);
       if (result && result.success) {
-        toast.success('Signed in successfully!', {
-          icon: '🔑',
-        });
+        toast.success('Signed in successfully!');
         const redirectUrl = getPostAuthRedirect();
         navigate(redirectUrl);
       }
@@ -99,111 +110,91 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <AuthCard>
-        <div className="flex flex-col items-center space-y-1 text-center">
-          {/* Logo rocket badge */}
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-violet-600 shadow-md shadow-primary-200">
-            <span className="text-xl">🚀</span>
-          </div>
+        <AuthHeader
+          title="Welcome back"
+          subtitle="Sign in to continue managing your projects and notes."
+        />
 
-          {/* DevNote header */}
-          <h2 className="pt-2 text-sm font-bold tracking-wider text-slate-800 uppercase">
-            DevNote
-          </h2>
-          <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-            The workspace built for developers.
-          </p>
-        </div>
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+          <TextInput
+            id="email"
+            name="email"
+            type="email"
+            label="Email Address"
+            autoComplete="username"
+            spellCheck={false}
+            enterKeyHint="next"
+            placeholder="name@company.com"
+            required
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            error={fieldErrors.email}
+          />
 
-        <div className="mt-8 space-y-1 text-left">
-          <h1 className="text-xl font-bold tracking-tight text-slate-800">Welcome Back</h1>
-          <p className="text-xs text-slate-400">
-            Sign in to continue managing your projects.
-          </p>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-          {/* Email */}
-          <div className="space-y-1.5 text-left">
-            <label className="block text-xs font-semibold text-slate-600">
-              Email Address
-            </label>
-            <input
-              id="email"
-              type="email"
-              placeholder="name@company.com"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-slate-700 placeholder-gray-400 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
+          <div className="space-y-1">
+            <PasswordInput
+              id="password"
+              name="password"
+              label="Password"
+              autoComplete="current-password"
+              enterKeyHint="done"
+              placeholder="••••••••"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
+              error={fieldErrors.password}
             />
-          </div>
-
-          {/* Password */}
-          <div className="space-y-1.5 text-left">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold text-slate-600">
-                Password
+            <div className="flex items-center justify-between pt-1">
+              <label htmlFor="rememberMe" className="flex cursor-pointer items-center gap-2">
+                <input
+                  id="rememberMe"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={() => setRememberMe((v) => !v)}
+                  className="h-4 w-4 rounded-[var(--dn-radius-sm)] border-[var(--dn-border-strong)] accent-[var(--dn-brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                />
+                <span className="select-none text-xs font-medium text-[var(--dn-text-secondary)]">
+                  Remember me
+                </span>
               </label>
+
               <a
                 href="#"
-                className="text-xs font-medium text-primary-500 transition hover:text-primary-700"
+                className="text-xs font-medium text-[var(--dn-brand-primary)] underline-offset-2 hover:underline"
               >
-                Forgot Password?
+                Forgot password?
               </a>
-            </div>
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••"
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 pr-10 text-sm text-slate-700 placeholder-gray-400 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-slate-600"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
             </div>
           </div>
 
-          {/* Remember checkbox */}
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={() => setRememberMe((v) => !v)}
-              className="h-4 w-4 rounded border-gray-300 accent-indigo-600 focus:ring-primary-500"
-            />
-            <span className="text-xs text-slate-500 font-medium select-none">Remember Me</span>
-          </label>
-
-          {/* Action submit button */}
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full rounded-lg bg-primary-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-200 transition hover:bg-primary-700"
+            aria-busy={isLoading || undefined}
+            className="dn-button flex h-10 w-full items-center justify-center rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] text-sm font-medium text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors duration-[var(--dn-duration-fast)] hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-surface)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isLoading ? (
               <span className="flex items-center justify-center gap-2">
-                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                </svg>
-                Signing In…
+                <Loader2 size={15} className="dn-spin" aria-hidden="true" />
+                <span>Signing In…</span>
               </span>
             ) : (
               'Sign In'
             )}
           </button>
 
-          {/* Google Sign-in Button */}
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-lg border border-gray-200 bg-white py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none"
+            className="dn-button flex h-10 w-full items-center justify-center gap-2.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-sm font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="#4285F4"
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -221,31 +212,30 @@ export default function LoginPage() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
               />
             </svg>
-            Sign In with Google
+            <span>Sign In with Google</span>
           </button>
         </form>
 
-        {/* Divider */}
         <div className="relative my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-gray-200" />
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Or</span>
-          <div className="h-px flex-1 bg-gray-200" />
+          <div className="h-px flex-1 bg-[var(--dn-border-subtle)]" />
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+            Or
+          </span>
+          <div className="h-px flex-1 bg-[var(--dn-border-subtle)]" />
         </div>
 
-        {/* Navigation redirect button */}
         <Link
           to={`/signup${window.location.search}`}
-          className="block w-full rounded-lg border border-gray-200 bg-white py-2.5 text-center text-sm font-semibold text-slate-600 shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600"
+          className="flex h-10 w-full items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-sm font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
         >
           Create Account
         </Link>
 
-        {/* Redirect text links */}
-        <p className="mt-4 text-center text-xs text-slate-400">
-          Don't have an account?{' '}
+        <p className="mt-4 text-center text-xs text-[var(--dn-text-muted)]">
+          Don&apos;t have an account?{' '}
           <Link
             to={`/signup${window.location.search}`}
-            className="font-medium text-primary-500 transition hover:text-primary-700"
+            className="font-medium text-[var(--dn-brand-primary)] underline-offset-2 hover:underline"
           >
             Sign Up
           </Link>

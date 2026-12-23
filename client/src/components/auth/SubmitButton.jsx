@@ -1,24 +1,18 @@
-/**
- * SubmitButton component
- * 
- * WHY it exists:
- * Wraps buttons to handle loading states, icons, and disable behaviors during submit.
- */
+import { Loader2 } from 'lucide-react';
+
 export default function SubmitButton({ children, isLoading, ...props }) {
   return (
     <button
       type="submit"
       disabled={isLoading}
-      className="w-full rounded-lg bg-primary-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary-200 transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+      aria-busy={isLoading || undefined}
+      className="dn-button flex h-10 w-full items-center justify-center rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] text-sm font-medium text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors duration-[var(--dn-duration-fast)] hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-surface)] disabled:cursor-not-allowed disabled:opacity-60"
       {...props}
     >
       {isLoading ? (
         <span className="flex items-center justify-center gap-2">
-          <svg className="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-          </svg>
-          Processing...
+          <Loader2 size={15} className="dn-spin" aria-hidden="true" />
+          <span>Creating Account…</span>
         </span>
       ) : (
         children

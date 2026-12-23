@@ -1,0 +1,356 @@
+/* ==========================================================================
+   DevNote Design System — Semantic Tokens & Core Primitives
+   Palette: Obsidian (#101413), Graphite (#202622), Forest (#46685B),
+            Champagne (#C5A477), Warm Stone (#E4E1D9), Ivory (#F8F7F4)
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ── Raw Brand Palette ── */
+  --dn-raw-obsidian: #101413;
+  --dn-raw-graphite: #202622;
+  --dn-raw-forest: #46685b;
+  --dn-raw-forest-deep: #39574b;
+  --dn-raw-forest-soft: #6d9787;
+  --dn-raw-champagne: #c5a477;
+  --dn-raw-champagne-deep: #7d5e36;
+  --dn-raw-stone: #e4e1d9;
+  --dn-raw-ivory: #f8f7f4;
+  --dn-raw-paper: #ffffff;
+
+  /* ── Semantic Surfaces (Light) ── */
+  --dn-bg-canvas: #f8f7f4;
+  --dn-bg-surface: #ffffff;
+  --dn-bg-elevated: #fcfbf9;
+  --dn-bg-subtle: #efece5;
+  --dn-bg-muted: #e4e1d9;
+  --dn-bg-overlay: rgba(16, 20, 19, 0.42);
+
+  /* ── Semantic Text (Light) ── */
+  --dn-text-primary: #101413;      /* 17.32:1 on Ivory */
+  --dn-text-secondary: #3e4742;    /* 8.97:1 on Ivory */
+  --dn-text-muted: #59635e;        /* 5.81:1 on Ivory */
+  --dn-text-inverse: #f8f7f4;
+
+  /* ── Borders & Dividers (Light) ── */
+  --dn-border-subtle: #e4e1d9;
+  --dn-border-default: #d2cec4;
+  --dn-border-strong: #85827a;     /* 3.58:1 on Ivory (WCAG 1.4.11 UI control border) */
+  --dn-border-focus: #46685b;
+
+  /* ── Brand & Restrained Accent (Light) ── */
+  --dn-brand-primary: #46685b;     /* 5.78:1 with Ivory text */
+  --dn-brand-primary-hover: #39574b;
+  --dn-brand-primary-active: #2e473d;
+  --dn-brand-primary-subtle: rgba(70, 104, 91, 0.1);
+  --dn-brand-primary-fg: #f8f7f4;
+
+  --dn-accent-champagne: #c5a477;  /* Decorative/editorial accent only */
+  --dn-accent-champagne-text: #7d5e36; /* 5.56:1 on Ivory */
+  --dn-accent-champagne-subtle: rgba(197, 164, 119, 0.14);
+
+  /* ── Semantic Status (Light) ── */
+  --dn-status-success: #2f6b52;
+  --dn-status-success-bg: #ecf4f0;
+  --dn-status-success-border: #bfd8cc;
+
+  --dn-status-warning: #8a5c1d;
+  --dn-status-warning-bg: #f9f3e7;
+  --dn-status-warning-border: #e5d0ad;
+
+  --dn-status-danger: #9e2f2b;
+  --dn-status-danger-bg: #fbf0ef;
+  --dn-status-danger-border: #ebc7c5;
+
+  --dn-status-info: #2d5a73;
+  --dn-status-info-bg: #eef4f8;
+  --dn-status-info-border: #c5d9e4;
+
+  /* ── Typography ── */
+  --dn-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --dn-font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --dn-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --dn-text-xs: 0.75rem;      /* 12px */
+  --dn-text-sm: 0.875rem;     /* 14px */
+  --dn-text-base: 1rem;       /* 16px */
+  --dn-text-lg: 1.125rem;     /* 18px */
+  --dn-text-xl: 1.25rem;      /* 20px */
+  --dn-text-2xl: 1.5rem;      /* 24px */
+  --dn-text-3xl: 2rem;        /* 32px */
+  --dn-text-4xl: 2.75rem;     /* 44px */
+
+  /* ── Spacing Scale ── */
+  --dn-space-1: 0.25rem;
+  --dn-space-2: 0.5rem;
+  --dn-space-3: 0.75rem;
+  --dn-space-4: 1rem;
+  --dn-space-5: 1.25rem;
+  --dn-space-6: 1.5rem;
+  --dn-space-8: 2rem;
+  --dn-space-10: 2.5rem;
+  --dn-space-12: 3rem;
+  --dn-space-16: 4rem;
+
+  /* ── Radii (Restrained, architectural) ── */
+  --dn-radius-sm: 4px;
+  --dn-radius-md: 6px;
+  --dn-radius-lg: 8px;
+  --dn-radius-xl: 12px;
+  --dn-radius-pill: 9999px;
+
+  /* ── Hairline Elevation (No giant shadows / neon glow) ── */
+  --dn-shadow-xs: 0 1px 2px rgba(16, 20, 19, 0.05);
+  --dn-shadow-sm: 0 1px 3px rgba(16, 20, 19, 0.07), 0 1px 1px rgba(16, 20, 19, 0.04);
+  --dn-shadow-md: 0 8px 20px -4px rgba(16, 20, 19, 0.08), 0 2px 6px -2px rgba(16, 20, 19, 0.04);
+
+  /* ── Motion Tokens ── */
+  --dn-duration-fast: 120ms;
+  --dn-duration-base: 200ms;
+  --dn-duration-slow: 320ms;
+  --dn-duration-logo: 1200ms;
+  --dn-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --dn-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ── Focus Ring ── */
+  --dn-focus-ring: 0 0 0 2px var(--dn-bg-canvas), 0 0 0 4px var(--dn-border-focus);
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  /* ── Semantic Surfaces (Dark) ── */
+  --dn-bg-canvas: #101413;       /* Obsidian */
+  --dn-bg-surface: #171c19;      /* Elevated Obsidian-Graphite */
+  --dn-bg-elevated: #202622;     /* Graphite */
+  --dn-bg-subtle: #1b211d;
+  --dn-bg-muted: #28302b;
+  --dn-bg-overlay: rgba(5, 7, 6, 0.68);
+
+  /* ── Semantic Text (Dark) ── */
+  --dn-text-primary: #f8f7f4;    /* 17.32:1 on Obsidian, 14.39:1 on Graphite */
+  --dn-text-secondary: #c9c5bc;  /* 8.96:1 on Graphite */
+  --dn-text-muted: #9a988f;      /* 5.33:1 on Graphite */
+  --dn-text-inverse: #101413;
+
+  /* ── Borders & Dividers (Dark) ── */
+  --dn-border-subtle: #242b27;
+  --dn-border-default: #333c37;
+  --dn-border-strong: #6e7570;   /* 3.26:1 on Graphite (WCAG 1.4.11 UI control border) */
+  --dn-border-focus: #6d9787;
+
+  /* ── Brand & Restrained Accent (Dark) ── */
+  --dn-brand-primary: #6d9787;   /* 5.68:1 with Obsidian text */
+  --dn-brand-primary-hover: #7fa898;
+  --dn-brand-primary-active: #5a8374;
+  --dn-brand-primary-subtle: rgba(109, 151, 135, 0.16);
+  --dn-brand-primary-fg: #101413;
+
+  --dn-accent-champagne: #c5a477; /* 7.91:1 on Obsidian, 6.57:1 on Graphite */
+  --dn-accent-champagne-text: #c5a477;
+  --dn-accent-champagne-subtle: rgba(197, 164, 119, 0.14);
+
+  /* ── Semantic Status (Dark) ── */
+  --dn-status-success: #6fb596;
+  --dn-status-success-bg: rgba(47, 107, 82, 0.22);
+  --dn-status-success-border: rgba(111, 181, 150, 0.35);
+
+  --dn-status-warning: #d8ae6e;
+  --dn-status-warning-bg: rgba(138, 92, 29, 0.22);
+  --dn-status-warning-border: rgba(216, 174, 110, 0.35);
+
+  --dn-status-danger: #e2807c;
+  --dn-status-danger-bg: rgba(158, 47, 43, 0.22);
+  --dn-status-danger-border: rgba(226, 128, 124, 0.35);
+
+  --dn-status-info: #7db4d1;
+  --dn-status-info-bg: rgba(45, 90, 115, 0.24);
+  --dn-status-info-border: rgba(125, 180, 209, 0.35);
+
+  --dn-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --dn-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.36);
+  --dn-shadow-md: 0 10px 24px -6px rgba(0, 0, 0, 0.48);
+
+  --dn-focus-ring: 0 0 0 2px var(--dn-bg-canvas), 0 0 0 4px var(--dn-border-focus);
+}
+
+/* ── Native Dialog Scroll Containment (Modern Web Guidance) ── */
+dialog.dn-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.dn-dialog::backdrop {
+  background: var(--dn-bg-overlay);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ── Brand Logo Progressive Reveal (~1.2s total) ── */
+@keyframes dn-draw-cover {
+  from {
+    stroke-dashoffset: 180;
+    opacity: 0.2;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes dn-draw-rule {
+  from {
+    stroke-dashoffset: 60;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes dn-reveal-pen {
+  from {
+    opacity: 0;
+    transform: translate3d(5px, -5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dn-reveal-wordmark {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-cover {
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+    animation: dn-draw-cover 520ms var(--dn-ease-standard) 0ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-spine {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 60;
+    animation: dn-draw-rule 340ms var(--dn-ease-standard) 260ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-line-1 {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 60;
+    animation: dn-draw-rule 280ms var(--dn-ease-standard) 380ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-line-2 {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 60;
+    animation: dn-draw-rule 280ms var(--dn-ease-standard) 450ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-line-3 {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 60;
+    animation: dn-draw-rule 280ms var(--dn-ease-standard) 520ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-pen {
+    opacity: 0;
+    animation: dn-reveal-pen 380ms var(--dn-ease-standard) 540ms forwards;
+  }
+
+  .dn-logo-animated:not([data-reduced-motion='true']) .dn-logo-wordmark {
+    opacity: 0;
+    animation: dn-reveal-wordmark 420ms var(--dn-ease-standard) 760ms forwards;
+  }
+
+  .dn-spin {
+    animation: dn-spin-keyframes 900ms linear infinite;
+  }
+}
+
+@keyframes dn-spin-keyframes {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-logo-animated .dn-logo-cover,
+  .dn-logo-animated .dn-logo-spine,
+  .dn-logo-animated .dn-logo-line-1,
+  .dn-logo-animated .dn-logo-line-2,
+  .dn-logo-animated .dn-logo-line-3,
+  .dn-logo-animated .dn-logo-pen,
+  .dn-logo-animated .dn-logo-wordmark {
+    animation: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+    transform: none !important;
+  }
+
+  .dn-reveal,
+  .dn-hero-stagger {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ── Scroll Reveal & Hero Entrance (GPU transform + opacity only) ── */
+@media (prefers-reduced-motion: no-preference) {
+  .dn-reveal {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    transition:
+      opacity 420ms var(--dn-ease-standard),
+      transform 420ms var(--dn-ease-standard);
+    transition-delay: var(--dn-delay, 0ms);
+  }
+
+  .dn-reveal[data-visible='true'] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .dn-hero-stagger {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    transition:
+      opacity 420ms var(--dn-ease-standard),
+      transform 420ms var(--dn-ease-standard);
+    transition-delay: var(--dn-delay, 0ms);
+  }
+
+  .dn-hero-stagger[data-ready='true'] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ── Forced Colors Mode Fallbacks ── */
+@media (forced-colors: active) {
+  .dn-button,
+  .dn-input,
+  .dn-dialog,
+  .dn-tooltip,
+  .dn-nav-item {
+    border: 1px solid ButtonText;
+  }
+
+  .dn-button:focus-visible,
+  .dn-input:focus-visible,
+  .dn-nav-item:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

@@ -1,122 +1,101 @@
-import { Key, Sliders, GitBranch, CheckCircle } from 'lucide-react';
+import { Key, ShieldCheck, Lock } from 'lucide-react';
+import { useScrollReveal } from '../../hooks/useScrollReveal';
 
-/**
- * WHY THIS SECTION EXISTS:
- * Environment variables are one of the most painful parts of developer workflows.
- * This section targets that pain directly. Showing real (fake) code in a terminal
- * creates immediate developer empathy — "yes, THAT is my problem."
- *
- * LAYOUT DECISION (Two-column: code left, text right):
- * Dark code panels feel technical and credible to developers. Placing copy on
- * the right lets the code speak first, then the benefits reinforce it.
- *
- * REACT CONCEPT: Component composition.
- * `CodePanel` is extracted separately because it is a self-contained visual unit.
- * If we needed it in 3 places, we'd import it 3 times — no copy-paste.
- *
- * TAILWIND:
- * - `font-mono` for the code font family.
- * - Custom color tokens like `text-yellow-300` for syntax highlighting effect.
- * - `lg:grid-cols-2` for responsive two-column layout.
- */
+const envFeatures = [
+  {
+    icon: Lock,
+    title: 'AES-256-GCM Secret Storage',
+    desc: 'Secret values are encrypted at rest with per-record initialization vectors and authentication tags rather than stored as plaintext.',
+  },
+  {
+    icon: Key,
+    title: 'Environment Separation',
+    desc: 'Organize keys cleanly across Development, Testing, and Production targets with duplicate-key protection.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Owner-Only Secret Reveal',
+    desc: 'Secrets stay masked in list and update responses; only authenticated project Owners can explicitly reveal and copy values.',
+  },
+];
 
-function CodePanel() {
+function VaultPanel() {
   return (
-    <div className="overflow-hidden rounded-2xl bg-gray-900 shadow-2xl shadow-gray-900/40">
-      {/* Terminal title bar */}
-      <div className="flex items-center gap-2 border-b border-gray-700/60 bg-gray-800 px-4 py-3">
-        <div className="h-3 w-3 rounded-full bg-red-500/80" />
-        <div className="h-3 w-3 rounded-full bg-yellow-500/80" />
-        <div className="h-3 w-3 rounded-full bg-green-500/80" />
-        <span className="ml-2 text-xs text-gray-400">.env.production</span>
+    <div className="overflow-hidden rounded-[var(--dn-radius-xl)] border border-[#242b27] bg-[#101413] text-[#F8F7F4] shadow-[var(--dn-shadow-md)]">
+      <div className="flex items-center justify-between border-b border-[#242b27] bg-[#171c19] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Lock size={13} className="text-[#C5A477]" aria-hidden="true" />
+          <span className="font-mono text-xs text-[#C9C5BC]">env-vault • Production</span>
+        </div>
+        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#6D9787]">
+          AES-256-GCM
+        </span>
       </div>
 
-      {/* Code content */}
-      <pre className="overflow-x-auto p-6 font-mono text-sm leading-loose">
-        <code>
-          <span className="text-gray-500"># Database</span>{'\n'}
-          <span className="text-yellow-300">DATABASE_URL</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-green-400">"postgresql://user:pass@host/db"</span>{'\n\n'}
-          <span className="text-gray-500"># Authentication</span>{'\n'}
-          <span className="text-yellow-300">JWT_SECRET</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-green-400">"sk-prod-a1b2c3d4e5f6..."</span>{'\n'}
-          <span className="text-yellow-300">JWT_EXPIRES_IN</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-blue-400">"7d"</span>{'\n\n'}
-          <span className="text-gray-500"># External Services</span>{'\n'}
-          <span className="text-yellow-300">STRIPE_API_KEY</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-green-400">"sk_live_51..."</span>{'\n'}
-          <span className="text-yellow-300">AWS_BUCKET_NAME</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-green-400">"devnote-prod-storage"</span>{'\n'}
-          <span className="text-yellow-300">AWS_REGION</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-blue-400">"us-east-1"</span>{'\n\n'}
-          <span className="text-gray-500"># App Config</span>{'\n'}
-          <span className="text-yellow-300">PORT</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-blue-400">3000</span>{'\n'}
-          <span className="text-yellow-300">NODE_ENV</span>
-          <span className="text-gray-400"> = </span>
-          <span className="text-green-400">"production"</span>
-        </code>
-      </pre>
+      <div className="divide-y divide-[#242b27] p-4 font-mono text-xs">
+        {[
+          { key: 'MONGODB_URI', state: 'Encrypted secret', value: '••••••••••••••' },
+          { key: 'ENV_ENCRYPTION_KEY', state: 'Encrypted secret', value: '••••••••••••••' },
+          { key: 'CLIENT_URL', state: 'Plaintext config', value: 'https://devnotetool.vercel.app' },
+          { key: 'NODE_ENV', state: 'Plaintext config', value: 'production' },
+        ].map((row) => (
+          <div
+            key={row.key}
+            className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-1 last:pb-1"
+          >
+            <div>
+              <p className="font-semibold text-[#F8F7F4]">{row.key}</p>
+              <p className="mt-0.5 text-[10px] text-[#9A988F]">{row.state}</p>
+            </div>
+            <span className="rounded-[var(--dn-radius-sm)] border border-[#28302b] bg-[#202622] px-2.5 py-1 text-[11px] text-[#C9C5BC]">
+              {row.value}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-const envFeatures = [
-  {
-    icon: Key,
-    title: 'API Key Storage',
-    desc: 'Secure vault for all your secrets and third-party tokens.',
-  },
-  {
-    icon: Sliders,
-    title: 'Dynamic Env Variables',
-    desc: 'Per-environment config that injects into your container builds.',
-  },
-  {
-    icon: GitBranch,
-    title: 'Versionized Infrastructure',
-    desc: 'Track changes, rollback quickly, and keep your team in sync.',
-  },
-];
-
 export default function EnvironmentSection() {
-  return (
-    <section className="bg-gray-50 py-20 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+  const { ref, isVisible } = useScrollReveal();
 
-          {/* ── Left: Code panel ── */}
+  return (
+    <section className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/55 py-20 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div
+          ref={ref}
+          data-visible={isVisible ? 'true' : 'false'}
+          className="dn-reveal grid items-center gap-12 lg:grid-cols-2 lg:gap-16"
+        >
           <div>
-            <CodePanel />
+            <VaultPanel />
           </div>
 
-          {/* ── Right: Text content ── */}
           <div className="space-y-8">
-            <div className="space-y-4">
-              <h2 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
-                Total control over your development environment
+            <div className="space-y-3">
+              <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-accent-champagne-text)]">
+                Security Architecture
+              </p>
+              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-3xl">
+                Disciplined handling for environment configuration
               </h2>
+              <p className="text-sm leading-relaxed text-[var(--dn-text-secondary)]">
+                Keep non-secret configuration visible to collaborators while isolating sensitive credentials under strict Owner-only controls.
+              </p>
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-5">
               {envFeatures.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-100">
-                    <Icon size={18} className="text-indigo-600" />
+                <div key={title} className="flex items-start gap-3.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-brand-primary)]">
+                    <Icon size={16} aria-hidden="true" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <CheckCircle size={13} className="text-emerald-500" />
-                      <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
-                    </div>
-                    <p className="mt-1 text-sm leading-relaxed text-gray-500">{desc}</p>
+                    <h3 className="text-sm font-semibold text-[var(--dn-text-primary)]">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-[var(--dn-text-secondary)]">
+                      {desc}
+                    </p>
                   </div>
                 </div>
               ))}

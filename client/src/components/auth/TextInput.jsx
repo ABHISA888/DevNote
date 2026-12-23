@@ -1,45 +1,52 @@
 import { forwardRef } from 'react';
+import { AlertCircle } from 'lucide-react';
 
 /**
  * TextInput component
- * 
- * WHY it exists:
- * Wraps standard input element to enforce consistent styling, support labels,
- * and display validation errors.
- * 
- * REACT CONCEPT: forwardRef
- * React Hook Form needs direct access to the underlying DOM node to register
- * input values and set focus. Since React doesn't pass refs through components by default,
- * we use forwardRef to forward the input ref to the native input element.
+ *
+ * Wraps native input with accessible label association, >= 3:1 control borders,
+ * autofill compatibility, and icon + text validation states.
  */
-const TextInput = forwardRef(({ label, id, error, placeholder, type = 'text', ...props }, ref) => {
-  return (
-    <div className="space-y-1.5 w-full text-left">
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-600">
-        {label}
-      </label>
-      <input
-        ref={ref}
-        id={id}
-        type={type}
-        placeholder={placeholder}
-        aria-invalid={error ? 'true' : 'false'}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={`w-full rounded-lg border bg-gray-50 px-4 py-2.5 text-sm text-slate-700 placeholder-gray-400 outline-none transition focus:bg-white focus:ring-2 ${
-          error
-            ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
-            : 'border-gray-200 focus:border-primary-400 focus:ring-primary-100'
-        }`}
-        {...props}
-      />
-      {error && (
-        <p id={`${id}-error`} className="text-xs text-red-500 font-medium mt-1">
-          {error.message}
-        </p>
-      )}
-    </div>
-  );
-});
+const TextInput = forwardRef(
+  ({ label, id, error, placeholder, type = 'text', className = '', ...props }, ref) => {
+    const errorMessage = typeof error === 'string' ? error : error?.message;
+
+    return (
+      <div className="space-y-1.5 w-full text-left">
+        <label
+          htmlFor={id}
+          className="block text-xs font-semibold tracking-[0.01em] text-[var(--dn-text-secondary)]"
+        >
+          {label}
+        </label>
+        <input
+          ref={ref}
+          id={id}
+          type={type}
+          placeholder={placeholder}
+          aria-invalid={errorMessage ? 'true' : 'false'}
+          aria-describedby={errorMessage ? `${id}-error` : undefined}
+          className={`dn-input w-full h-10 rounded-[var(--dn-radius-md)] border bg-[var(--dn-bg-surface)] px-3.5 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] transition-colors duration-[var(--dn-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--dn-bg-surface)] ${
+            errorMessage
+              ? 'border-[var(--dn-status-danger)] focus-visible:ring-[var(--dn-status-danger)]'
+              : 'border-[var(--dn-border-strong)] hover:border-[var(--dn-text-muted)]'
+          } ${className}`.trim()}
+          {...props}
+        />
+        {errorMessage && (
+          <p
+            id={`${id}-error`}
+            role="alert"
+            className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--dn-status-danger)]"
+          >
+            <AlertCircle size={13} className="shrink-0" aria-hidden="true" />
+            <span>{errorMessage}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+);
 
 TextInput.displayName = 'TextInput';
 
