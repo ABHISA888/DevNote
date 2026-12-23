@@ -3,8 +3,16 @@ import { Pencil, Trash2 } from 'lucide-react';
 import HiddenValue from './HiddenValue';
 import { EnvironmentBadge } from './Badges';
 
-export default function VariableRow({ variable, onEdit, onDelete }) {
+export default function VariableRow({
+  variable,
+  projectId,
+  isOwner = false,
+  canEdit = false,
+  onEdit,
+  onDelete,
+}) {
   const id = variable._id || variable.id;
+  const canModifyRow = canEdit && (!variable.isSecret || isOwner);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'Never';
@@ -40,7 +48,14 @@ export default function VariableRow({ variable, onEdit, onDelete }) {
 
       {/* Value */}
       <td className="px-4 py-4 lg:px-6">
-        <HiddenValue value={variable.value} isSecret={variable.isSecret} />
+        <HiddenValue
+          value={variable.value}
+          isSecret={variable.isSecret}
+          needsMigration={variable.needsMigration}
+          projectId={projectId}
+          envVarId={id}
+          isOwner={isOwner}
+        />
       </td>
 
       {/* Environment Badge */}
@@ -72,16 +87,40 @@ export default function VariableRow({ variable, onEdit, onDelete }) {
       <td className="px-4 py-4 lg:px-6">
         <div className="relative flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
+            type="button"
             onClick={() => onEdit?.(variable)}
-            className="p-1.5 text-slate-400 hover:text-primary-600 hover:bg-primary-50 rounded transition"
-            title="Edit variable"
+            disabled={!canModifyRow}
+            className={`p-1.5 rounded transition ${
+              canModifyRow
+                ? 'text-slate-400 hover:text-primary-600 hover:bg-primary-50'
+                : 'text-slate-300 cursor-not-allowed'
+            }`}
+            title={
+              canModifyRow
+                ? 'Edit variable'
+                : variable.isSecret
+                  ? 'Only the project owner can edit secret variables'
+                  : 'Read-only access'
+            }
           >
             <Pencil size={14} />
           </button>
           <button
-            onClick={() => onDelete?.(id)}
-            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition"
-            title="Delete variable"
+            type="button"
+            onClick={() => onDelete?.(variable)}
+            disabled={!canModifyRow}
+            className={`p-1.5 rounded transition ${
+              canModifyRow
+                ? 'text-slate-400 hover:text-red-600 hover:bg-red-50'
+                : 'text-slate-300 cursor-not-allowed'
+            }`}
+            title={
+              canModifyRow
+                ? 'Delete variable'
+                : variable.isSecret
+                  ? 'Only the project owner can delete secret variables'
+                  : 'Read-only access'
+            }
           >
             <Trash2 size={14} />
           </button>

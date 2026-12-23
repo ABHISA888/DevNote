@@ -499,7 +499,13 @@ export default function ProjectWorkspacePage() {
         {activeTab === 'readme' && <ReadmeTab project={project} />}
 
         {/* ── Environment Tab Content ── */}
-        {activeTab === 'environment' && <EnvironmentTab project={project} />}
+        {activeTab === 'environment' && (
+          <EnvironmentTab
+            project={project}
+            isOwner={canManageMembers}
+            canEdit={canEdit}
+          />
+        )}
 
         {/* ── API Documentation Tab ── */}
         {activeTab === 'apis' && <APIPage />}

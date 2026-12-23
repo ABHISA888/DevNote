@@ -7,7 +7,7 @@ import VariableTable from './VariableTable';
 import { envVarService } from '../../../services/api/envVarService';
 import toast from 'react-hot-toast';
 
-export default function EnvironmentTab({ project }) {
+export default function EnvironmentTab({ project, isOwner = false, canEdit = false }) {
   const projectId = project?._id || project?.id;
 
   const [variables, setVariables] = useState([]);
@@ -19,6 +19,7 @@ export default function EnvironmentTab({ project }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('create'); // 'create' | 'edit'
   const [selectedVarId, setSelectedVarId] = useState(null);
+  const [editingWasSecret, setEditingWasSecret] = useState(false);
   const [formData, setFormData] = useState({
     key: '',
     value: '',
@@ -39,7 +40,7 @@ export default function EnvironmentTab({ project }) {
       }
     } catch (err) {
       console.error('Error fetching env vars:', err);
-      toast.error('Failed to load environment variables.');
+      toast.error(err.response?.data?.message || 'Failed to load environment variables.');
     } finally {
       setLoading(false);
     }
@@ -81,7 +82,17 @@ export default function EnvironmentTab({ project }) {
   }, [variables]);
 
   // Delete Variable Action
-  const handleDelete = async (varId) => {
+  const handleDelete = async (variable) => {
+    const varId = typeof variable === 'string' ? variable : variable?._id || variable?.id;
+    if (!varId) return;
+    if (variable?.isSecret && !isOwner) {
+      toast.error('Only the project owner can delete secret environment variables.');
+      return;
+    }
+    if (!canEdit) {
+      toast.error('You do not have permission to delete environment variables.');
+      return;
+    }
     if (!window.confirm('Are you sure you want to delete this environment variable?')) return;
     try {
       const res = await envVarService.deleteEnvVar(projectId, varId);
@@ -91,13 +102,18 @@ export default function EnvironmentTab({ project }) {
       }
     } catch (err) {
       console.error('Error deleting variable:', err);
-      toast.error('Failed to delete variable.');
+      toast.error(err.response?.data?.message || 'Failed to delete variable.');
     }
   };
 
   // Open Create Modal
   const handleOpenCreate = () => {
+    if (!canEdit) {
+      toast.error('You do not have permission to add environment variables.');
+      return;
+    }
     setModalMode('create');
+    setEditingWasSecret(false);
     setFormData({
       key: '',
       value: '',
@@ -112,11 +128,20 @@ export default function EnvironmentTab({ project }) {
 
   // Open Edit Modal
   const handleOpenEdit = (variable) => {
+    if (!canEdit || (variable.isSecret && !isOwner)) {
+      toast.error(
+        variable.isSecret
+          ? 'Only the project owner can edit secret environment variables.'
+          : 'You do not have permission to edit environment variables.'
+      );
+      return;
+    }
     setModalMode('edit');
     setSelectedVarId(variable._id || variable.id);
+    setEditingWasSecret(Boolean(variable.isSecret));
     setFormData({
       key: variable.key,
-      value: variable.value,
+      value: variable.isSecret ? '' : (variable.value ?? ''),
       description: variable.description || '',
       environment: variable.environment,
       isSecret: !!variable.isSecret
@@ -146,9 +171,15 @@ export default function EnvironmentTab({ project }) {
     e.preventDefault();
     setFormError('');
 
-    const { key, value, environment } = formData;
+    const { key, value, environment, isSecret } = formData;
+    const keepingExistingSecret =
+      modalMode === 'edit' && editingWasSecret && isSecret && value.trim() === '';
+
     if (!key.trim()) return setFormError('Key name is required');
-    if (!value.trim()) return setFormError('Value is required');
+    if (!keepingExistingSecret && !value.trim()) return setFormError('Value is required');
+    if ((isSecret || editingWasSecret) && !isOwner) {
+      return setFormError('Only the project owner can manage secret environment variables.');
+    }
 
     // Local duplicate key check
     const isDuplicate = variables.some(
@@ -171,7 +202,16 @@ export default function EnvironmentTab({ project }) {
           setIsModalOpen(false);
         }
       } else {
-        const res = await envVarService.updateEnvVar(projectId, selectedVarId, formData);
+        const payload = {
+          key: formData.key,
+          description: formData.description,
+          environment: formData.environment,
+          isSecret: formData.isSecret,
+        };
+        if (!keepingExistingSecret) {
+          payload.value = formData.value;
+        }
+        const res = await envVarService.updateEnvVar(projectId, selectedVarId, payload);
         if (res.success && res.data) {
           setVariables((prev) => 
             prev.map((v) => ((v._id || v.id) === selectedVarId ? res.data : v))
@@ -232,6 +272,9 @@ export default function EnvironmentTab({ project }) {
       {/* Variable Table */}
       <VariableTable
         variables={filteredVariables}
+        projectId={projectId}
+        isOwner={isOwner}
+        canEdit={canEdit}
         onEdit={handleOpenEdit}
         onDelete={handleDelete}
       />
@@ -293,7 +336,11 @@ export default function EnvironmentTab({ project }) {
                   name="value"
                   value={formData.value}
                   onChange={handleInputChange}
-                  placeholder="e.g. mongodb+srv://..."
+                  placeholder={
+                    modalMode === 'edit' && editingWasSecret && formData.isSecret
+                      ? 'Leave blank to keep existing secret, or enter new value'
+                      : 'e.g. mongodb+srv://...'
+                  }
                   rows={2}
                   className="w-full rounded-lg border border-slate-200 p-3 text-xs font-mono text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
                 />
@@ -341,10 +388,16 @@ export default function EnvironmentTab({ project }) {
                       name="isSecret"
                       checked={formData.isSecret}
                       onChange={handleInputChange}
-                      className="h-4.5 w-4.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer"
+                      disabled={!isOwner}
+                      className="h-4.5 w-4.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     />
-                    <label htmlFor="isSecret" className="text-xs font-bold text-slate-700 select-none cursor-pointer">
-                      Encrypt Secret
+                    <label
+                      htmlFor="isSecret"
+                      className={`text-xs font-bold select-none ${
+                        isOwner ? 'text-slate-700 cursor-pointer' : 'text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      Encrypt Secret {!isOwner && '(Owner only)'}
                     </label>
                   </div>
                 </div>
