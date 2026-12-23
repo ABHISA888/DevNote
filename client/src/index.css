@@ -1,8 +1,14 @@
+@import './styles/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-family: var(--dn-font-sans);
+  }
+
   body {
     @apply antialiased bg-slate-50 text-slate-900 selection:bg-primary-500 selection:text-white;
   }

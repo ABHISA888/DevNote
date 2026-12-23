@@ -1,43 +1,42 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
-
-/**
- * WHY THIS COMPONENT EXISTS:
- * The Navbar is the most persistent UI element on the page — it's sticky and
- * always visible. It gives users instant access to key sections and the primary
- * CTA (Get Started). Separating it keeps App.jsx and LandingPage.jsx clean.
- *
- * REACT CONCEPT: Local state (`useState`) for mobile menu toggle.
- * This avoids lifting state to the parent since menu visibility is purely
- * a local UI concern — it doesn't affect anything outside this component.
- *
- * TAILWIND: `sticky top-0 z-50` — keeps nav above all content while scrolling.
- * `backdrop-blur-sm bg-white/95` — glassmorphism effect for a modern feel.
- */
+import { Menu, X, Sun, Moon } from 'lucide-react';
+import { DevNoteLogo } from '../brand';
+import { useTheme } from '../../context/ThemeContext';
 
 const navLinks = [
-  { label: 'Features', href: '#features' },
-  { label: 'How it Works', href: '#workflow' },
+  { label: 'Capabilities', href: '#features' },
+  { label: 'Workflow', href: '#workflow' },
   { label: 'Pricing', href: '#pricing' },
   { label: 'About', href: '#about' },
 ];
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { resolvedTheme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/95 backdrop-blur-sm">
       <nav
         className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8"
         aria-label="Main navigation"
       >
-        {/* ── Logo ── */}
-        <Link to="/" className="flex items-center gap-2" aria-label="DevNote home">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-600">
-            <span className="text-xs font-black text-white">DN</span>
-          </div>
-          <span className="text-sm font-bold tracking-tight text-gray-900">DevNote</span>
+        {/* ── Brand Logo ── */}
+        <Link
+          to="/"
+          className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          aria-label="DevNote home"
+        >
+          <DevNoteLogo size="sm" animated={false} />
         </Link>
 
         {/* ── Desktop Nav Links ── */}
@@ -46,7 +45,7 @@ export default function Navbar() {
             <li key={link.label}>
               <a
                 href={link.href}
-                className="text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
+                className="text-sm font-medium text-[var(--dn-text-secondary)] transition-colors duration-[var(--dn-duration-fast)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] rounded-[var(--dn-radius-sm)] px-1 py-0.5"
               >
                 {link.label}
               </a>
@@ -54,61 +53,95 @@ export default function Navbar() {
           ))}
         </ul>
 
-        {/* ── Desktop CTA ── */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* ── Desktop Actions ── */}
+        <div className="hidden items-center gap-2.5 md:flex">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+            }
+            title={resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            {resolvedTheme === 'dark' ? (
+              <Sun size={15} aria-hidden="true" />
+            ) : (
+              <Moon size={15} aria-hidden="true" />
+            )}
+          </button>
+
           <Link
             to="/login"
-            className="text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
+            className="rounded-[var(--dn-radius-md)] px-3 py-1.5 text-sm font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
           >
             Login
           </Link>
+
           <Link
             to="/signup"
-            className="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
+            className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
           >
             Get Started
           </Link>
         </div>
 
-        {/* ── Mobile Toggle ── */}
-        <button
-          className="flex items-center justify-center rounded-md p-2 text-gray-500 hover:bg-gray-100 md:hidden"
-          onClick={() => setMobileOpen((v) => !v)}
-          aria-expanded={mobileOpen}
-          aria-label="Toggle mobile menu"
-        >
-          {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        {/* ── Mobile Controls ── */}
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+            }
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            {resolvedTheme === 'dark' ? (
+              <Sun size={16} aria-hidden="true" />
+            ) : (
+              <Moon size={16} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
+            aria-label="Toggle mobile menu"
+          >
+            {mobileOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          </button>
+        </div>
       </nav>
 
-      {/* ── Mobile Menu (collapsed/expanded) ── */}
+      {/* ── Mobile Menu ── */}
       {mobileOpen && (
-        <div className="border-t border-gray-100 bg-white px-4 pb-5 pt-3 md:hidden">
-          <ul className="space-y-3" role="list">
+        <div className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] px-4 pb-5 pt-3 md:hidden">
+          <ul className="space-y-2" role="list">
             {navLinks.map((link) => (
               <li key={link.label}>
                 <a
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="block text-sm font-medium text-gray-600 hover:text-gray-900"
+                  className="block rounded-[var(--dn-radius-md)] px-2 py-2 text-sm font-medium text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)]"
                 >
                   {link.label}
                 </a>
               </li>
             ))}
           </ul>
-          <div className="mt-5 flex flex-col gap-3 border-t border-gray-100 pt-4">
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-[var(--dn-border-subtle)] pt-4">
             <Link
               to="/login"
               onClick={() => setMobileOpen(false)}
-              className="text-center text-sm font-medium text-gray-600"
+              className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-4 py-2.5 text-center text-sm font-medium text-[var(--dn-text-primary)]"
             >
               Login
             </Link>
             <Link
               to="/signup"
               onClick={() => setMobileOpen(false)}
-              className="rounded-md bg-primary-600 px-4 py-2.5 text-center text-sm font-semibold text-white"
+              className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] px-4 py-2.5 text-center text-sm font-medium text-[var(--dn-brand-primary-fg)]"
             >
               Get Started
             </Link>

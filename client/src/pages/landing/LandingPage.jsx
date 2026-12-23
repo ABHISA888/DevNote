@@ -1,22 +1,5 @@
-/**
- * LandingPage.jsx — Page Orchestrator
- *
- * WHY THIS FILE STAYS MINIMAL:
- * LandingPage.jsx is NOT a component — it is a COMPOSITION ROOT.
- * Its only job is to import sections and declare their order.
- * Zero styling, zero data, zero logic lives here.
- *
- * This is the "director" pattern used at Linear, Vercel, and Stripe:
- * the page file reads like a table of contents for your sections.
- *
- * When a designer says "move Testimonials above Workflow", you change
- * TWO lines here — nothing inside any component ever needs to change.
- *
- * REACT CONCEPT: Composition over configuration.
- * We compose complex pages from small, self-contained pieces.
- * This is the core philosophy of React itself.
- */
-
+import { useState, useCallback } from 'react';
+import BrandSplash, { SPLASH_STORAGE_KEY } from '../../components/landing/BrandSplash';
 import Navbar from '../../components/landing/Navbar';
 import HeroSection from '../../components/landing/HeroSection';
 import FeaturesSection from '../../components/landing/FeaturesSection';
@@ -27,12 +10,34 @@ import AboutSection from '../../components/landing/AboutSection';
 import CTASection from '../../components/landing/CTASection';
 import Footer from '../../components/landing/Footer';
 
+function isSplashSkippedOnInit() {
+  if (typeof window === 'undefined') return true;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return true;
+  }
+  try {
+    return sessionStorage.getItem(SPLASH_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
 export default function LandingPage() {
+  const [heroReady, setHeroReady] = useState(() => isSplashSkippedOnInit());
+
+  const handleSplashComplete = useCallback(() => {
+    setHeroReady(true);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[var(--dn-bg-canvas)] text-[var(--dn-text-primary)]">
+      <BrandSplash onComplete={handleSplashComplete} />
       <Navbar />
       <main>
-        <HeroSection />
+        <HeroSection heroReady={heroReady} />
         <FeaturesSection />
         <WorkflowSection />
         <EnvironmentSection />

@@ -1,34 +1,24 @@
+import { DevNoteLogo } from '../brand';
+
 /**
  * AuthHeader component
- * 
- * WHY it exists:
- * Groups the branding logo and page titles at the top of the auth cards.
+ *
+ * Displays the DevNote brand mark, wordmark, and screen title at the top of auth forms.
  */
-export default function AuthHeader() {
+export default function AuthHeader({
+  title = 'Create your account',
+  subtitle = 'Set up your workspace for repositories, tasks, notes, and environment configuration.',
+}) {
   return (
-    <div className="flex flex-col items-center space-y-1 text-center">
-      {/* Brand logo rocket icon */}
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-violet-600 shadow-md shadow-primary-200">
-        <span className="text-xl">🚀</span>
-      </div>
+    <div className="flex flex-col items-center text-center">
+      <DevNoteLogo size="md" layout="stacked" animated={false} />
 
-      {/* Brand Name */}
-      <div className="pt-2 flex items-center gap-1.5 justify-center">
-        <span className="text-sm font-bold tracking-wider text-slate-800 uppercase">DevNote</span>
-      </div>
-
-      {/* Tagline */}
-      <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
-        The workspace built for developers.
-      </p>
-
-      {/* Form title & subtitle */}
-      <div className="pt-2 space-y-1">
-        <h1 className="text-xl font-bold tracking-tight text-slate-800">
-          Create Your Account
+      <div className="mt-6 w-full space-y-1 text-left">
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--dn-text-primary)]">
+          {title}
         </h1>
-        <p className="text-xs text-slate-400 leading-normal">
-          Join thousands of developers building smarter projects.
+        <p className="text-xs leading-relaxed text-[var(--dn-text-muted)]">
+          {subtitle}
         </p>
       </div>
     </div>

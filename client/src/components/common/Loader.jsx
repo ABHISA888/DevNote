@@ -1,22 +1,44 @@
-import React from 'react';
+const SIZE_CLASSES = {
+  sm: 'h-5 w-5 border-2',
+  md: 'h-9 w-9 border-[2.5px]',
+  lg: 'h-12 w-12 border-[3px]',
+};
 
 /**
- * 🎓 TEACHING MOMENT: Reusable UI Spinner
- * 
- * This is a highly polished loading indicator using Tailwind utility classes.
- * - `animate-spin` creates a infinite rotation keyframe animation.
- * - `border-t-indigo-600` colors the spinner's rotating tip.
+ * Reusable loading indicator honoring design tokens and prefers-reduced-motion.
+ * Preserves zero-prop `<Loader />` behavior across existing pages.
  */
-export default function Loader() {
+export default function Loader({
+  label = 'Retrieving Workspace...',
+  size = 'md',
+  inline = false,
+  className = '',
+}) {
+  const ringClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
+
   return (
-    <div className="flex min-h-[400px] w-full flex-col items-center justify-center gap-3">
-      <div className="relative flex h-12 w-12 items-center justify-center">
-        <div className="absolute h-12 w-12 rounded-full border-4 border-indigo-100/80"></div>
-        <div className="absolute h-12 w-12 rounded-full border-4 border-t-indigo-600 animate-spin"></div>
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex ${
+        inline ? 'py-4' : 'min-h-[400px]'
+      } w-full flex-col items-center justify-center gap-3 ${className}`.trim()}
+    >
+      <div className="relative flex items-center justify-center">
+        <div
+          aria-hidden="true"
+          className={`${ringClass} rounded-full border-[var(--dn-border-subtle,#e4e1d9)]`}
+        />
+        <div
+          aria-hidden="true"
+          className={`dn-spin absolute ${ringClass} rounded-full border-transparent border-t-[var(--dn-brand-primary,#46685b)]`}
+        />
       </div>
-      <p className="text-xs font-bold uppercase tracking-widest text-slate-400 animate-pulse">
-        Retrieving Workspace...
-      </p>
+      {label && (
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted,#59635e)]">
+          {label}
+        </p>
+      )}
     </div>
   );
 }

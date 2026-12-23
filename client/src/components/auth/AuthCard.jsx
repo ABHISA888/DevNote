@@ -1,12 +1,11 @@
 /**
  * AuthCard component
- * 
- * WHY it exists:
- * Serves as the primary white floating container wrapper for credentials forms.
+ *
+ * Primary elevated container wrapper for credential forms.
  */
 export default function AuthCard({ children }) {
   return (
-    <div className="w-full rounded-2xl border border-gray-100/50 bg-white p-6 shadow-xl shadow-primary-100/40 sm:p-10">
+    <div className="w-full rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-6 shadow-[var(--dn-shadow-sm)] sm:p-8">
       {children}
     </div>
   );
