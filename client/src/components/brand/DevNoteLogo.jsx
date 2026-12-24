@@ -25,6 +25,7 @@ export default function DevNoteLogo({
   layout = 'horizontal',
   showWordmark = true,
   animated = false,
+  gsapDriven = false,
   reducedMotion = false,
   className = '',
   label = 'DevNote',
@@ -33,11 +34,12 @@ export default function DevNoteLogo({
   const gapClass = GAP_MAP[size] || GAP_MAP.md;
   const layoutClass =
     layout === 'stacked' ? 'flex-col items-center text-center' : 'flex-row items-center';
+  const useCssAnim = animated && !gsapDriven;
 
   return (
     <span
       className={`inline-flex ${layoutClass} ${gapClass} ${
-        animated ? 'dn-logo-animated' : ''
+        useCssAnim ? 'dn-logo-animated' : ''
       } ${className}`.trim()}
       data-animated={animated ? 'true' : 'false'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
@@ -49,6 +51,7 @@ export default function DevNoteLogo({
         variant={variant}
         tone={tone}
         animated={animated}
+        gsapDriven={gsapDriven}
         reducedMotion={reducedMotion}
         decorative
       />
@@ -58,6 +61,7 @@ export default function DevNoteLogo({
           variant={variant}
           tone={tone}
           animated={animated}
+          gsapDriven={gsapDriven}
           reducedMotion={reducedMotion}
         />
       )}

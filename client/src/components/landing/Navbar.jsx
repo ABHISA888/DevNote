@@ -1,8 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { Menu, X, Sun, Moon } from 'lucide-react';
 import { DevNoteLogo } from '../brand';
 import { useTheme } from '../../context/ThemeContext';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
+
+gsap.registerPlugin(useGSAP);
 
 const navLinks = [
   { label: 'Capabilities', href: '#features' },
@@ -11,9 +16,28 @@ const navLinks = [
   { label: 'About', href: '#about' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ heroReady = true }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { resolvedTheme, toggleTheme } = useTheme();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const navRef = useRef(null);
+  const hasAnimatedRef = useRef(false);
+
+  useGSAP(
+    () => {
+      const el = navRef.current;
+      if (!el || !heroReady || prefersReducedMotion || hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+      gsap.from(el, {
+        y: -8,
+        opacity: 0,
+        duration: 0.36,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: navRef, dependencies: [heroReady, prefersReducedMotion] }
+  );
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -25,7 +49,10 @@ export default function Navbar() {
   }, [mobileOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/95 backdrop-blur-sm">
+    <header
+      ref={navRef}
+      className="sticky top-0 z-40 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/95 backdrop-blur-sm"
+    >
       <nav
         className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8"
         aria-label="Main navigation"
@@ -80,7 +107,7 @@ export default function Navbar() {
 
           <Link
             to="/signup"
-            className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
+            className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-2 text-sm font-medium text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
           >
             Get Started
           </Link>
@@ -141,7 +168,7 @@ export default function Navbar() {
             <Link
               to="/signup"
               onClick={() => setMobileOpen(false)}
-              className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary)] px-4 py-2.5 text-center text-sm font-medium text-[var(--dn-brand-primary-fg)]"
+              className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-2.5 text-center text-sm font-medium text-[var(--dn-brand-primary-fg)]"
             >
               Get Started
             </Link>

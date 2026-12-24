@@ -28,14 +28,14 @@ function isSplashSkippedOnInit() {
 export default function LandingPage() {
   const [heroReady, setHeroReady] = useState(() => isSplashSkippedOnInit());
 
-  const handleSplashComplete = useCallback(() => {
+  const handleRevealHero = useCallback(() => {
     setHeroReady(true);
   }, []);
 
   return (
     <div className="min-h-screen bg-[var(--dn-bg-canvas)] text-[var(--dn-text-primary)]">
-      <BrandSplash onComplete={handleSplashComplete} />
-      <Navbar />
+      <BrandSplash onRevealHero={handleRevealHero} onComplete={handleRevealHero} />
+      <Navbar heroReady={heroReady} />
       <main>
         <HeroSection heroReady={heroReady} />
         <FeaturesSection />

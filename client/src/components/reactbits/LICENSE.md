@@ -1,6 +1,6 @@
 React Bits Components Attribution & License Notice
 Source: https://github.com/DavidHDev/react-bits (https://reactbits.dev)
-Imported JS-TW Components: Magnet, SpotlightCard, CountUp, BlurText
+Imported JS-TW Components: Magnet, SpotlightCard, CountUp, BlurText, DarkVeil
 
 MIT + Commons Clause License Condition v1.0
 

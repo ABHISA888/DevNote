@@ -1,7 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 
-// ─── Public Pages ─────────────────────────────────────────────────────────────
-import LandingPage from '../pages/landing/LandingPage';
+// ─── Public Pages (LandingPage lazy-loaded so GSAP/WebGL stay off dashboard bundle) ──
+const LandingPage = lazy(() => import('../pages/landing/LandingPage'));
 import LoginPage from '../pages/auth/LoginPage';
 import SignupPage from '../pages/auth/SignupPage';
 import ContactPage from '../pages/contact/ContactPage';
@@ -31,7 +32,14 @@ export default function AppRoutes() {
   return (
     <Routes>
       {/* ── Public full-screen routes (no shell) ── */}
-      <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={<div className="min-h-screen bg-[var(--dn-bg-canvas)]" />}>
+            <LandingPage />
+          </Suspense>
+        }
+      />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/contact" element={<ContactPage />} />
