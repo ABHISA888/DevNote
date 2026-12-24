@@ -20,53 +20,55 @@ export default function IntegrationsStep({ projectData, onChange }) {
       label: 'GitHub Repository',
       placeholder: 'e.g. https://github.com/username/repo',
       icon: Github,
-      color: 'text-slate-800'
+      color: 'text-[var(--dn-text-primary)]'
     },
     {
       key: 'figmaUrl',
       label: 'Figma Workspace URL',
       placeholder: 'e.g. https://figma.com/file/...',
       icon: Figma,
-      color: 'text-orange-500'
+      color: 'text-orange-400'
     },
     {
       key: 'apiDocUrl',
       label: 'API Documentation URL',
       placeholder: 'e.g. https://api.project.com/docs',
       icon: BookOpen,
-      color: 'text-primary-500'
+      color: 'text-[var(--dn-brand-primary-text)]'
     },
     {
       key: 'postmanUrl',
       label: 'Postman Collection URL',
       placeholder: 'e.g. https://postman.com/workspace/...',
       icon: Link2,
-      color: 'text-orange-600'
+      color: 'text-orange-400'
     },
     {
       key: 'deploymentUrl',
       label: 'Deployment URL (Optional)',
       placeholder: 'e.g. https://project.vercel.app',
       icon: Layers,
-      color: 'text-primary-600'
+      color: 'text-[var(--dn-brand-primary-text)]'
     }
   ];
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Integrations Inputs */}
-      <div className="lg:col-span-2 space-y-4">
-        <h3 className="text-base font-bold text-slate-800">Connected Resources</h3>
-        <p className="text-xs text-slate-500 font-medium -mt-2.5">
-          Connect external project endpoints, design boards, and repositories to centralize your workspace.
-        </p>
+      <div className="space-y-4 lg:col-span-2">
+        <div>
+          <h3 className="text-base font-semibold text-[var(--dn-text-primary)]">Connected Resources</h3>
+          <p className="mt-1 text-xs text-[var(--dn-text-secondary)]">
+            Connect external project endpoints, design boards, and repositories to centralize your workspace.
+          </p>
+        </div>
 
         <div className="space-y-3.5">
           {integrations.map((field) => {
             const Icon = field.icon;
             return (
               <div key={field.key} className="flex flex-col gap-1.5">
-                <label htmlFor={field.key} className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <label htmlFor={field.key} className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
                   <Icon size={14} className={field.color} />
                   {field.label}
                 </label>
@@ -76,7 +78,7 @@ export default function IntegrationsStep({ projectData, onChange }) {
                   placeholder={field.placeholder}
                   value={projectData[field.key]}
                   onChange={(e) => onChange({ [field.key]: e.target.value })}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                  className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
                 />
               </div>
             );
@@ -85,25 +87,25 @@ export default function IntegrationsStep({ projectData, onChange }) {
       </div>
 
       {/* Connection Help Card */}
-      <div className="flex flex-col gap-4 rounded-xl bg-primary-50/40 border border-primary-100/40 p-5 lg:col-span-1 h-fit">
+      <div className="flex h-fit flex-col gap-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 lg:col-span-1">
         <div className="flex items-start gap-2.5">
-          <Link2 size={18} className="text-primary-600 shrink-0 mt-0.5" />
+          <Link2 size={18} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
           <div>
-            <h4 className="text-xs font-extrabold text-primary-900 uppercase tracking-wider">Sync & Integrations</h4>
-            <p className="mt-1 text-[11px] leading-relaxed text-primary-700 font-medium">
-              Connecting resources creates dynamic references on your project overview screen, allowing team members to quickly fetch docs and assets.
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-text-primary)]">Sync & Integrations</h4>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+              Connected links appear directly in your project studio cards and workspace navigation.
             </p>
           </div>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-primary-100/60 space-y-2 text-[10px] text-slate-500 font-semibold leading-relaxed">
+        <div className="mt-2 space-y-2 border-t border-[var(--dn-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
           <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-            <span>All fields are completely optional.</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--dn-brand-primary)]" />
+            <span>All fields are optional.</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-            <span>URLs can be updated anytime inside workspace settings.</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--dn-brand-primary)]" />
+            <span>URLs can be updated anytime in project settings.</span>
           </div>
         </div>
       </div>

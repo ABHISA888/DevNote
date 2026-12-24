@@ -38,26 +38,26 @@ export default function ConfigurationStep({ projectData, onChange }) {
 
   const priorities = ['High', 'Medium', 'Low'];
   const priorityStyles = {
-    High: 'bg-red-600 border-red-600 text-white hover:bg-red-700 shadow-sm shadow-red-100',
-    Medium: 'bg-primary-600 border-primary-600 text-white hover:bg-primary-700 shadow-sm shadow-primary-100',
-    Low: 'bg-slate-700 border-slate-700 text-white hover:bg-slate-800 shadow-sm shadow-slate-100'
+    High: 'border-red-500/40 bg-red-500/15 text-red-400',
+    Medium: 'border-[var(--dn-brand-primary)]/40 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]',
+    Low: 'border-[var(--dn-border-strong)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-primary)]'
   };
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Configuration Inputs */}
-      <div className="lg:col-span-2 space-y-5">
-        <h3 className="text-base font-bold text-slate-800">Configure Stack</h3>
+      <div className="space-y-5 lg:col-span-2">
+        <h3 className="text-base font-semibold text-[var(--dn-text-primary)]">Configure Stack</h3>
 
         {/* Tech Stack Selector */}
         <div>
-          <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
-            Select Technologies <span className="text-red-500">*</span>
+          <label className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+            Select Technologies <span className="text-[var(--dn-status-error)]">*</span>
           </label>
-          
+
           {/* Search Input */}
           <div className="relative mb-3.5">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--dn-text-muted)]">
               <Search size={14} />
             </div>
             <input
@@ -65,12 +65,12 @@ export default function ConfigurationStep({ projectData, onChange }) {
               placeholder="Search technologies (e.g. React, Docker...)"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+              className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] pl-9 pr-3 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
             />
           </div>
 
           {/* Technology Badges Grid */}
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="mb-4 flex flex-wrap gap-2">
             {filteredTechs.map((tech) => {
               const isSelected = projectData.techStack.includes(tech);
               return (
@@ -78,10 +78,10 @@ export default function ConfigurationStep({ projectData, onChange }) {
                   key={tech}
                   type="button"
                   onClick={() => handleTechToggle(tech)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded-[var(--dn-radius-md)] border px-3 py-1.5 text-xs font-medium transition ${
                     isSelected
-                      ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50'
-                      : 'border-gray-200 bg-white text-slate-600 hover:border-primary-100 hover:bg-primary-50/10'
+                      ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                      : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] hover:border-[var(--dn-border-strong)] hover:text-[var(--dn-text-primary)]'
                   }`}
                 >
                   {tech}
@@ -89,25 +89,26 @@ export default function ConfigurationStep({ projectData, onChange }) {
               );
             })}
             {filteredTechs.length === 0 && (
-              <span className="text-xs font-medium text-slate-400 py-1">No matches found for "{searchTerm}"</span>
+              <span className="py-1 text-xs font-medium text-[var(--dn-text-muted)]">No matches found for &ldquo;{searchTerm}&rdquo;</span>
             )}
           </div>
 
           {/* Selected stack tags helper list */}
           {projectData.techStack.length > 0 && (
-            <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 block mb-2">Selected Tech Stack</span>
+            <div className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-3">
+              <span className="mb-2 block font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--dn-text-muted)]">Selected Tech Stack</span>
               <div className="flex flex-wrap gap-1.5">
                 {projectData.techStack.map((tech) => (
                   <span
                     key={tech}
-                    className="inline-flex items-center gap-1 rounded bg-primary-100/70 border border-primary-200 px-2 py-0.5 text-[10px] font-bold text-primary-700"
+                    className="inline-flex items-center gap-1 rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/30 bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--dn-brand-primary-text)]"
                   >
                     {tech}
                     <button
                       type="button"
                       onClick={() => handleTechToggle(tech)}
-                      className="ml-1 text-[11px] font-black text-primary-500 hover:text-primary-800"
+                      className="ml-1 text-[11px] font-bold text-[var(--dn-brand-primary-text)] hover:text-[var(--dn-text-primary)]"
+                      aria-label={`Remove ${tech}`}
                     >
                       ×
                     </button>
@@ -120,10 +121,10 @@ export default function ConfigurationStep({ projectData, onChange }) {
 
         {/* Priority Selection */}
         <div>
-          <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          <label className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
             Project Priority
           </label>
-          <div className="flex gap-2.5 max-w-md">
+          <div className="flex max-w-md gap-2.5">
             {priorities.map((priority) => {
               const isSelected = projectData.priority === priority;
               return (
@@ -131,10 +132,10 @@ export default function ConfigurationStep({ projectData, onChange }) {
                   key={priority}
                   type="button"
                   onClick={() => onChange({ priority })}
-                  className={`flex-1 py-2.5 rounded-lg border text-xs font-bold transition-all ${
+                  className={`flex-1 rounded-[var(--dn-radius-md)] border py-2.5 text-xs font-semibold transition-all ${
                     isSelected
                       ? priorityStyles[priority]
-                      : 'border-gray-200 bg-white text-slate-500 hover:bg-slate-50'
+                      : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]'
                   }`}
                 >
                   {priority}
@@ -146,7 +147,7 @@ export default function ConfigurationStep({ projectData, onChange }) {
 
         {/* Estimated Duration */}
         <div>
-          <label htmlFor="estDuration" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          <label htmlFor="estDuration" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
             Estimated Duration / Time Estimate
           </label>
           <div className="relative">
@@ -156,29 +157,29 @@ export default function ConfigurationStep({ projectData, onChange }) {
               placeholder="e.g. 3 months, 6 weeks, etc."
               value={projectData.estimatedDuration}
               onChange={(e) => onChange({ estimatedDuration: e.target.value })}
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+              className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 pr-9 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
             />
-            <Clock size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <Clock size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]" />
           </div>
         </div>
       </div>
 
       {/* Developer Tip Sidebar */}
-      <div className="flex flex-col gap-4 rounded-xl bg-primary-50/40 border border-primary-100/40 p-5 lg:col-span-1 h-fit">
+      <div className="flex h-fit flex-col gap-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 lg:col-span-1">
         <div className="flex items-start gap-2.5">
-          <Flame size={18} className="text-primary-600 shrink-0 mt-0.5" />
+          <Flame size={18} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
           <div>
-            <h4 className="text-xs font-extrabold text-primary-900 uppercase tracking-wider">Developer Tip</h4>
-            <p className="mt-1 text-[11px] leading-relaxed text-primary-700 font-medium">
-              Base stack selection sets up default language and dependency checks inside environment vaults and API documentation builders.
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-text-primary)]">Developer Tip</h4>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+              Selecting your primary stack helps organize project browsing and technology filters across the workspace.
             </p>
           </div>
         </div>
-        
-        <div className="mt-3 pt-3 border-t border-primary-100/60 flex items-start gap-2 text-slate-400">
-          <Info size={14} className="shrink-0 mt-0.5 text-primary-600" />
-          <span className="text-[10px] leading-relaxed text-slate-500 font-semibold">
-            Make sure to choose at least one core framework or library to satisfy workspace validation rules.
+
+        <div className="mt-2 flex items-start gap-2 border-t border-[var(--dn-border-subtle)] pt-3">
+          <Info size={14} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
+          <span className="text-[11px] leading-relaxed text-[var(--dn-text-secondary)]">
+            Choose at least one technology or framework to continue to the next step.
           </span>
         </div>
       </div>

@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Heart, Globe, Lock, ShieldCheck, CheckCircle2, Loader2 } from 'lucide-react';
 import { Github } from '../../common/BrandIcons';
 import { projectService } from '../../../services/api/projectService';
 import toast from 'react-hot-toast';
 
-export default function BasicInfoStep({ projectData, onChange }) {
-  const [importSource, setImportSource] = useState('manual');
+export default function BasicInfoStep({ projectData, onChange, initialSource = 'manual' }) {
+  const [importSource, setImportSource] = useState(initialSource);
   const [githubOwner, setGithubOwner] = useState('');
   const [githubRepo, setGithubRepo] = useState('');
   const [loadingRepo, setLoadingRepo] = useState(false);
+
+  useEffect(() => {
+    setImportSource(initialSource);
+  }, [initialSource]);
 
   const setupChecklist = [
     'Use a clear, descriptive name so teammates can identify it at a glance.',
@@ -85,20 +89,20 @@ export default function BasicInfoStep({ projectData, onChange }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
       {/* ── Form Fields — left 2 columns ───────────────────────────────────── */}
-      <div className="lg:col-span-2 space-y-5">
+      <div className="space-y-5 lg:col-span-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-800">Start a New Project</h3>
+          <h3 className="text-base font-semibold text-[var(--dn-text-primary)]">Project Identity</h3>
         </div>
 
         {/* Source Toggle */}
-        <div className="flex rounded-lg border border-gray-200 bg-white p-1">
+        <div className="flex rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-1">
           <button
             type="button"
             onClick={() => setImportSource('manual')}
-            className={`flex flex-1 items-center justify-center gap-1.5 py-1.5 text-xs font-bold transition-all rounded-md ${
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-[var(--dn-radius-sm)] py-1.5 text-xs font-semibold transition-all ${
               importSource === 'manual'
-                ? 'bg-slate-100 text-slate-800 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'bg-[var(--dn-bg-elevated)] text-[var(--dn-text-primary)]'
+                : 'text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)]'
             }`}
           >
             Create Manually
@@ -106,10 +110,10 @@ export default function BasicInfoStep({ projectData, onChange }) {
           <button
             type="button"
             onClick={() => setImportSource('github')}
-            className={`flex flex-1 items-center justify-center gap-1.5 py-1.5 text-xs font-bold transition-all rounded-md ${
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-[var(--dn-radius-sm)] py-1.5 text-xs font-semibold transition-all ${
               importSource === 'github'
-                ? 'bg-slate-100 text-slate-800 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'bg-[var(--dn-bg-elevated)] text-[var(--dn-text-primary)]'
+                : 'text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)]'
             }`}
           >
             <Github size={13} /> Import from GitHub
@@ -117,14 +121,14 @@ export default function BasicInfoStep({ projectData, onChange }) {
         </div>
 
         {importSource === 'github' ? (
-          <div className="space-y-4 rounded-xl border border-indigo-50 bg-indigo-50/20 p-4">
-            <h4 className="text-xs font-extrabold text-indigo-900 uppercase tracking-wider">
+          <div className="space-y-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-brand-primary)]/25 bg-[var(--dn-brand-primary-subtle)] p-4">
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-brand-primary-text)]">
               GitHub Import Details
             </h4>
-            
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
                   Owner / Organization
                 </label>
                 <input
@@ -132,12 +136,12 @@ export default function BasicInfoStep({ projectData, onChange }) {
                   placeholder="e.g. facebook"
                   value={githubOwner}
                   onChange={(e) => setGithubOwner(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
                 />
               </div>
-              
+
               <div>
-                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
                   Repository Name
                 </label>
                 <input
@@ -145,7 +149,7 @@ export default function BasicInfoStep({ projectData, onChange }) {
                   placeholder="e.g. react"
                   value={githubRepo}
                   onChange={(e) => setGithubRepo(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
                 />
               </div>
             </div>
@@ -154,7 +158,7 @@ export default function BasicInfoStep({ projectData, onChange }) {
               type="button"
               onClick={handleFetchGithubInfo}
               disabled={loadingRepo}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-50"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] text-xs font-semibold text-[var(--dn-text-on-brand)] transition hover:bg-[var(--dn-brand-primary-hover)] disabled:opacity-50"
             >
               {loadingRepo ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -168,8 +172,8 @@ export default function BasicInfoStep({ projectData, onChange }) {
           <>
             {/* Project Name */}
             <div>
-              <label htmlFor="projectName" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                Project Name <span className="text-red-500">*</span>
+              <label htmlFor="projectName" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+                Project Name <span className="text-[var(--dn-status-error)]">*</span>
               </label>
               <input
                 id="projectName"
@@ -178,14 +182,14 @@ export default function BasicInfoStep({ projectData, onChange }) {
                 placeholder="e.g. Spacecraft Analytics Dash"
                 value={projectData.name}
                 onChange={(e) => onChange({ name: e.target.value })}
-                className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
               />
             </div>
 
             {/* Description — 4 rows gives comfortable writing space */}
             <div>
-              <label htmlFor="projectDesc" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                Description <span className="text-red-500">*</span>
+              <label htmlFor="projectDesc" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+                Description <span className="text-[var(--dn-status-error)]">*</span>
               </label>
               <textarea
                 id="projectDesc"
@@ -194,21 +198,21 @@ export default function BasicInfoStep({ projectData, onChange }) {
                 placeholder="Briefly describe the purpose of this project..."
                 value={projectData.description}
                 onChange={(e) => onChange({ description: e.target.value })}
-                className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                className="w-full resize-none rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 py-2.5 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
               />
             </div>
 
             {/* Category & Visibility — 2-column row */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="projectCategory" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Project Category <span className="text-red-500">*</span>
+                <label htmlFor="projectCategory" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+                  Project Category <span className="text-[var(--dn-status-error)]">*</span>
                 </label>
                 <select
                   id="projectCategory"
                   value={projectData.category}
                   onChange={(e) => onChange({ category: e.target.value })}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-slate-600 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                  className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition focus:border-[var(--dn-brand-primary)]"
                 >
                   <option value="">Select Category</option>
                   <option value="Backend">Backend</option>
@@ -221,17 +225,17 @@ export default function BasicInfoStep({ projectData, onChange }) {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
                   Project Visibility
                 </label>
-                <div className="flex h-10 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                <div className="flex h-10 overflow-hidden rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]">
                   <button
                     type="button"
                     onClick={() => onChange({ visibility: 'public' })}
-                    className={`flex flex-1 items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
                       projectData.visibility === 'public'
-                        ? 'bg-primary-600 text-white'
-                        : 'text-slate-500 hover:bg-slate-50'
+                        ? 'bg-[var(--dn-brand-primary-btn)] text-[var(--dn-text-on-brand)]'
+                        : 'text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]'
                     }`}
                   >
                     <Globe size={13} /> Public
@@ -239,10 +243,10 @@ export default function BasicInfoStep({ projectData, onChange }) {
                   <button
                     type="button"
                     onClick={() => onChange({ visibility: 'private' })}
-                    className={`flex flex-1 items-center justify-center gap-1.5 text-xs font-bold transition-colors ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 text-xs font-semibold transition-colors ${
                       projectData.visibility === 'private'
-                        ? 'bg-primary-600 text-white'
-                        : 'text-slate-500 hover:bg-slate-50'
+                        ? 'bg-[var(--dn-brand-primary-btn)] text-[var(--dn-text-on-brand)]'
+                        : 'text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]'
                     }`}
                   >
                     <Lock size={13} /> Private
@@ -253,16 +257,16 @@ export default function BasicInfoStep({ projectData, onChange }) {
 
             {/* Favourite toggle */}
             <div>
-              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
                 Favourite
               </label>
               <button
                 type="button"
                 onClick={() => onChange({ isFavorite: !projectData.isFavorite })}
-                className={`flex h-10 w-full items-center justify-center gap-2 rounded-lg border text-xs font-bold transition sm:w-1/2 ${
+                className={`flex h-10 w-full items-center justify-center gap-2 rounded-[var(--dn-radius-md)] border text-xs font-semibold transition sm:w-1/2 ${
                   projectData.isFavorite
-                    ? 'border-primary-200 bg-primary-50 text-primary-600 shadow-sm'
-                    : 'border-gray-200 bg-white text-slate-500 hover:bg-slate-50'
+                    ? 'border-[var(--dn-brand-primary)]/40 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                    : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]'
                 }`}
               >
                 <Heart size={14} className={projectData.isFavorite ? 'fill-current' : ''} />
@@ -274,27 +278,27 @@ export default function BasicInfoStep({ projectData, onChange }) {
       </div>
 
       {/* ── Pro Tip Sidebar — right column ─────────────────────────────────── */}
-      <div className="flex flex-col gap-4 rounded-xl bg-primary-50/40 border border-primary-100/40 p-5 lg:col-span-1">
+      <div className="flex flex-col gap-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 lg:col-span-1">
         {/* Header */}
         <div className="flex items-start gap-2.5">
-          <ShieldCheck size={18} className="text-primary-600 shrink-0 mt-0.5" />
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
           <div>
-            <h4 className="text-xs font-extrabold text-primary-900 uppercase tracking-wider">Pro Tip</h4>
-            <p className="mt-1 text-[11px] leading-relaxed text-primary-700 font-medium">
-              A well-described project saves hours of onboarding time for every collaborator who joins later.
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-text-primary)]">Guidance</h4>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+              A clear description saves hours of onboarding time for collaborators.
             </p>
           </div>
         </div>
 
-        {/* Setup Checklist — replaces Template Footprints, keeps sidebar balanced */}
-        <div className="pt-4 border-t border-primary-100/60">
-          <h5 className="text-[10px] font-extrabold text-primary-900 uppercase tracking-widest mb-3">
+        {/* Setup Checklist */}
+        <div className="border-t border-[var(--dn-border-subtle)] pt-4">
+          <h5 className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--dn-text-muted)]">
             Setup Checklist
           </h5>
           <ul className="space-y-2.5">
-            {setupChecklist.map((tip, i) => (
-              <li key={i} className="flex items-start gap-2 text-[10px] text-primary-700 font-medium leading-relaxed">
-                <CheckCircle2 size={12} className="shrink-0 mt-0.5 text-primary-400" />
+            {setupChecklist.map((tip) => (
+              <li key={tip} className="flex items-start gap-2 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
                 {tip}
               </li>
             ))}

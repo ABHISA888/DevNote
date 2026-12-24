@@ -1,120 +1,116 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MoreVertical, Eye, Pencil, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Eye, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { dropdownVariants } from '../motion';
 
-/**
- * ProjectActionMenu — Three-dot (⋮) dropdown attached to a project card.
- *
- * Props
- * ─────
- * project  – the full project object from context
- * onEdit   – () => void  — opens the edit wizard pre-filled
- * onDelete – () => void  — opens the delete confirmation modal
- */
-export default function ProjectActionMenu({ project, onEdit, onDelete }) {
+export default function ProjectActionMenu({
+  projectId,
+  projectName = 'project',
+  canEdit = true,
+  canDelete = false,
+  onEdit,
+  onDelete,
+}) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
 
-  // Close on click-outside
   useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(e) {
+    if (!open) return undefined;
+    const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setOpen(false);
       }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [open]);
-
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    function handleKey(e) {
+    };
+    const handleKey = (e) => {
       if (e.key === 'Escape') setOpen(false);
-    }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, [open]);
 
-  const handle = (fn) => {
+  const handleAction = (e, fn) => {
+    e.stopPropagation();
     setOpen(false);
-    fn();
+    fn?.();
   };
 
-  const menuItems = [
-    {
-      id: 'view',
-      label: 'View Project',
-      icon: Eye,
-      className: 'text-slate-600 hover:bg-slate-50',
-      action: () => navigate(`/project/${project.id}`),
-    },
-    {
-      id: 'edit',
-      label: 'Edit Project',
-      icon: Pencil,
-      className: 'text-slate-600 hover:bg-slate-50',
-      action: onEdit,
-    },
-    {
-      id: 'delete',
-      label: 'Delete Project',
-      icon: Trash2,
-      className: 'text-red-500 hover:bg-red-50',
-      action: onDelete,
-      separator: true,
-    },
-  ];
-
   return (
-    <div className="relative" ref={menuRef}>
-      {/* Trigger */}
+    <div className="relative" ref={menuRef} onClick={(e) => e.stopPropagation()}>
       <button
-        id={`action-menu-trigger-${project.id}`}
+        id={`action-menu-trigger-${projectId}`}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        aria-label="Project actions"
-        aria-haspopup="true"
+        aria-label={`Actions for ${projectName}`}
+        aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        className="flex h-7 w-7 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
       >
-        <MoreVertical size={15} />
+        <MoreVertical size={15} aria-hidden="true" />
       </button>
 
-      {/* Dropdown */}
-      {open && (
-        <div
-          role="menu"
-          aria-label="Project actions menu"
-          className="absolute right-0 top-full z-50 mt-1.5 w-44 origin-top-right rounded-xl border border-gray-100 bg-white py-1 shadow-xl shadow-slate-200/60 animate-in"
-        >
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.id}>
-                {item.separator && (
-                  <div className="mx-2 my-1 h-px bg-gray-100" />
-                )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key={`menu-${projectId}`}
+            role="menu"
+            aria-label={`Actions for ${projectName}`}
+            variants={dropdownVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="absolute right-0 top-full z-40 mt-1.5 w-44 origin-top-right rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-1.5 shadow-[var(--dn-shadow-md)]"
+          >
+            <button
+              id={`action-view-${projectId}`}
+              type="button"
+              role="menuitem"
+              onClick={(e) => handleAction(e, () => navigate(`/project/${projectId}`))}
+              className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]"
+            >
+              <Eye size={13} className="text-[var(--dn-text-muted)]" aria-hidden="true" />
+              <span>Open Workspace</span>
+            </button>
+
+            {canEdit && onEdit && (
+              <button
+                id={`action-edit-${projectId}`}
+                type="button"
+                role="menuitem"
+                onClick={(e) => handleAction(e, onEdit)}
+                className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]"
+              >
+                <Pencil size={13} className="text-[var(--dn-text-muted)]" aria-hidden="true" />
+                <span>Edit Project</span>
+              </button>
+            )}
+
+            {canDelete && onDelete && (
+              <>
+                <div className="my-1 h-px bg-[var(--dn-border-subtle)]" />
                 <button
-                  id={`action-${item.id}-${project.id}`}
+                  id={`action-delete-${projectId}`}
                   type="button"
                   role="menuitem"
-                  onClick={() => handle(item.action)}
-                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition ${item.className}`}
+                  onClick={(e) => handleAction(e, onDelete)}
+                  className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-semibold text-[var(--dn-status-danger)] transition-colors hover:bg-[var(--dn-status-danger-bg)]"
                 >
-                  <Icon size={13} />
-                  {item.label}
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span>Delete Project</span>
                 </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
