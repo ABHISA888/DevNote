@@ -1,8 +1,8 @@
-import { lazy, Suspense, useRef } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ArrowDown, ArrowRight, GitBranch, Lock } from 'lucide-react';
+import { ArrowDown, ArrowRight, GitBranch, Lock, Pause, Play } from 'lucide-react';
 import WorkspacePreview from './WorkspacePreview';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
@@ -20,6 +20,7 @@ export default function HeroSection({ heroReady = true }) {
   const stageFrameRef = useRef(null);
   const hasChoreographedRef = useRef(false);
   const prefersReducedMotion = usePrefersReducedMotion();
+  const [motionPaused, setMotionPaused] = useState(false);
 
   useGSAP(
     () => {
@@ -33,13 +34,10 @@ export default function HeroSection({ heroReady = true }) {
       const ctas = root.querySelector('[data-hero-el="ctas"]');
       const stageFrame = stageFrameRef.current;
       const stageLayers = root.querySelectorAll('[data-center-stage="layer"]');
-      const veil = root.querySelector('[data-hero-el="veil"]');
 
-      const tl = gsap.timeline({ defaults: { clearProps: 'opacity' } });
-
-      if (veil) {
-        tl.fromTo(veil, { opacity: 0.35 }, { opacity: 1, duration: 0.75, ease: 'power2.out' }, 0);
-      }
+      // NOTE: Do NOT animate the veil container opacity/transform in this intro timeline
+      // so HeroDarkVeil runs independently and continuously without interference.
+      const tl = gsap.timeline();
 
       if (eyebrow) {
         tl.from(
@@ -80,7 +78,6 @@ export default function HeroSection({ heroReady = true }) {
         );
       }
 
-      // Center Stage product entrance: settles gently from subtle 3D perspective into readable plane
       if (stageFrame) {
         tl.fromTo(
           stageFrame,
@@ -121,7 +118,6 @@ export default function HeroSection({ heroReady = true }) {
         );
       }
 
-      // Subtle desktop-only Center Stage pointer tilt (±1.4deg)
       const isFinePointer =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -171,9 +167,9 @@ export default function HeroSection({ heroReady = true }) {
   return (
     <section
       ref={heroRef}
-      className="relative overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] pb-16 pt-12 sm:pb-24 sm:pt-16 lg:pb-28 lg:pt-20"
+      className="relative isolate overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] pb-16 pt-24 sm:pb-24 sm:pt-28 lg:pb-28 lg:pt-32 -mt-16"
     >
-      {/* Static Midnight Studio CSS fallback aura */}
+      {/* Static radial crown fallback */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -183,18 +179,16 @@ export default function HeroSection({ heroReady = true }) {
         }}
       />
 
-      {/* Lazy-loaded theme-aware background (DarkVeil in dark, Porcelain/Lavender in light) */}
-      <div data-hero-el="veil" aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <Suspense fallback={null}>
-          <HeroDarkVeil paused={!heroReady} />
-        </Suspense>
-      </div>
+      {/* Localized continuous living background (Hero-only stacking context) */}
+      <Suspense fallback={null}>
+        <HeroDarkVeil paused={!heroReady || motionPaused} />
+      </Suspense>
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <div
             data-hero-el="eyebrow"
-            className="inline-flex items-center gap-2 rounded-[var(--dn-radius-pill)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/92 px-3 py-1 text-[11px] font-medium tracking-[0.03em] text-[var(--dn-text-secondary)] backdrop-blur-sm"
+            className="inline-flex items-center gap-2 rounded-[var(--dn-radius-pill)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/88 px-3 py-1 text-[11px] font-medium tracking-[0.03em] text-[var(--dn-text-secondary)] backdrop-blur-sm"
           >
             <span
               aria-hidden="true"
@@ -246,13 +240,13 @@ export default function HeroSection({ heroReady = true }) {
 
             <Link
               to="/login"
-              className="inline-flex h-11 items-center justify-center rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/92 px-6 text-sm font-medium text-[var(--dn-text-primary)] backdrop-blur-sm transition-colors duration-[var(--dn-duration-fast)] hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
+              className="inline-flex h-11 items-center justify-center rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/85 px-6 text-sm font-medium text-[var(--dn-text-primary)] backdrop-blur-sm transition-colors duration-[var(--dn-duration-fast)] hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
             >
               Login
             </Link>
 
             <a
-              href="#features"
+              href="#architecture"
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--dn-radius-lg)] px-3 text-xs font-medium text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               <span>Explore product stage</span>
@@ -267,7 +261,6 @@ export default function HeroSection({ heroReady = true }) {
           className="relative mx-auto mt-12 max-w-5xl sm:mt-16"
           style={{ perspective: '1400px' }}
         >
-          {/* Floating background/depth badges (desktop only, never covering stage controls) */}
           <div
             data-center-stage="layer"
             aria-hidden="true"
@@ -295,6 +288,29 @@ export default function HeroSection({ heroReady = true }) {
           </div>
         </div>
       </div>
+
+      {/* Localized accessible pause-motion control anchored strictly inside HeroSection */}
+      {!prefersReducedMotion && (
+        <button
+          type="button"
+          onClick={() => setMotionPaused((prev) => !prev)}
+          aria-pressed={motionPaused}
+          aria-label={motionPaused ? 'Resume hero background animation' : 'Pause hero background animation'}
+          className="absolute bottom-4 right-4 z-20 inline-flex items-center gap-1.5 rounded-[var(--dn-radius-md)] bg-[var(--dn-bg-surface)]/75 px-2.5 py-1.5 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] backdrop-blur-sm transition-colors hover:bg-[var(--dn-bg-surface)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+        >
+          {motionPaused ? (
+            <>
+              <Play size={10} className="text-[var(--dn-brand-primary-text)]" aria-hidden="true" />
+              <span>Resume backdrop</span>
+            </>
+          ) : (
+            <>
+              <Pause size={10} className="text-[var(--dn-brand-primary-text)]" aria-hidden="true" />
+              <span>Pause backdrop</span>
+            </>
+          )}
+        </button>
+      )}
     </section>
   );
 }

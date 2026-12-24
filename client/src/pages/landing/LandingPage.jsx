@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import BrandSplash, { SPLASH_STORAGE_KEY } from '../../components/landing/BrandSplash';
 import Navbar from '../../components/landing/Navbar';
 import HeroSection from '../../components/landing/HeroSection';
+import IsoStackSection from '../../components/landing/IsoStackSection';
 import FeaturesSection from '../../components/landing/FeaturesSection';
 import WorkflowSection from '../../components/landing/WorkflowSection';
 import EnvironmentSection from '../../components/landing/EnvironmentSection';
@@ -38,6 +39,7 @@ export default function LandingPage() {
       <Navbar heroReady={heroReady} />
       <main>
         <HeroSection heroReady={heroReady} />
+        <IsoStackSection />
         <FeaturesSection />
         <WorkflowSection />
         <EnvironmentSection />

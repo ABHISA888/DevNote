@@ -1,13 +1,19 @@
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
+import { motion, MotionConfig } from 'motion/react';
 import { Github } from '../common/BrandIcons';
 import { DevNoteLogo } from '../brand';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import VariableProximity from '../reactbits/VariableProximity';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
+import { DN_EASE } from '../motion';
 
 const columns = [
   {
     heading: 'Product',
     links: [
+      { label: 'Architecture', href: '#architecture' },
       { label: 'Capabilities', href: '#features' },
       { label: 'Workflow', href: '#workflow' },
       { label: 'Security', href: '#environment' },
@@ -37,85 +43,158 @@ const verifiedSocialLinks = [
 ];
 
 export default function Footer() {
+  const wordmarkStageRef = useRef(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [spotlight, setSpotlight] = useState({ x: 50, y: 50, active: false });
+
+  const handlePointerMove = (e) => {
+    if (prefersReducedMotion || e.pointerType === 'touch') return;
+    const rect = wordmarkStageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setSpotlight({ x, y, active: true });
+  };
+
+  const handlePointerLeave = () => {
+    setSpotlight((prev) => ({ ...prev, active: false }));
+  };
+
   return (
-    <footer className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <AnimatedContent
-          distance={18}
-          duration={0.5}
-          stagger={0.05}
-          trigger="scroll"
-          className="grid grid-cols-2 gap-8 lg:grid-cols-4"
-        >
-          {/* Brand column */}
-          <div className="col-span-2 lg:col-span-1">
-            <Link
-              to="/"
-              className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-              aria-label="DevNote home"
-            >
-              <DevNoteLogo size="sm" animated={false} />
-            </Link>
+    <MotionConfig reducedMotion="user">
+      <footer className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]">
+        <div className="mx-auto max-w-7xl px-4 pt-14 pb-8 sm:px-6 lg:px-8 lg:pt-16">
+          <AnimatedContent
+            distance={18}
+            duration={0.5}
+            stagger={0.05}
+            trigger="scroll"
+            className="grid grid-cols-2 gap-8 lg:grid-cols-4"
+          >
+            {/* Brand column */}
+            <div className="col-span-2 lg:col-span-1">
+              <Link
+                to="/"
+                className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                aria-label="DevNote home"
+              >
+                <DevNoteLogo size="sm" animated={false} />
+              </Link>
 
-            <p className="mt-4 max-w-xs text-xs leading-relaxed text-[var(--dn-text-muted)]">
-              One workspace for your repositories, tasks, technical notes, and environment configuration.
-            </p>
+              <p className="mt-4 max-w-xs text-xs leading-relaxed text-[var(--dn-text-muted)]">
+                One workspace for your repositories, tasks, technical notes, and environment configuration.
+              </p>
 
-            <div className="mt-5 flex items-center gap-2.5">
-              {verifiedSocialLinks.map(({ icon: Icon, label, href, external }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target={external ? '_blank' : undefined}
-                  rel={external ? 'noopener noreferrer' : undefined}
-                  aria-label={label}
-                  className="flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-muted)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-                >
-                  <Icon size={14} aria-hidden="true" />
-                </a>
-              ))}
+              <div className="mt-5 flex items-center gap-2.5">
+                {verifiedSocialLinks.map(({ icon: Icon, label, href, external }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target={external ? '_blank' : undefined}
+                    rel={external ? 'noopener noreferrer' : undefined}
+                    aria-label={label}
+                    className="flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-muted)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
             </div>
+
+            {/* Link columns */}
+            {columns.map((col) => (
+              <div key={col.heading}>
+                <h3 className="mb-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-primary)]">
+                  {col.heading}
+                </h3>
+                <ul className="space-y-2.5">
+                  {col.links.map((link) => (
+                    <li key={link.label}>
+                      {link.to ? (
+                        <Link
+                          to={link.to}
+                          className="text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)]"
+                        >
+                          {link.label}
+                        </Link>
+                      ) : (
+                        <a
+                          href={link.href}
+                          target={link.external ? '_blank' : undefined}
+                          rel={link.external ? 'noopener noreferrer' : undefined}
+                          className="text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)]"
+                        >
+                          {link.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </AnimatedContent>
+
+          {/* Integrated Oversized Editorial Interactive Wordmark */}
+          <div
+            ref={wordmarkStageRef}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            className="relative mt-14 overflow-hidden border-t border-[var(--dn-border-subtle)] py-10 text-center sm:py-14"
+          >
+            {/* Localized cursor-following spotlight & architectural grid */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+              style={{
+                opacity: spotlight.active && !prefersReducedMotion ? 1 : 0,
+                background: `radial-gradient(360px circle at ${spotlight.x}% ${spotlight.y}%, rgba(139, 92, 246, 0.16) 0%, rgba(103, 65, 217, 0.06) 45%, transparent 72%)`,
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+              style={{
+                opacity: spotlight.active && !prefersReducedMotion ? 0.55 : 0.16,
+                backgroundImage:
+                  'radial-gradient(rgba(139, 92, 246, 0.25) 1px, transparent 1px)',
+                backgroundSize: '20px 20px',
+                maskImage: `radial-gradient(280px circle at ${spotlight.x}% ${spotlight.y}%, #000 0%, transparent 80%)`,
+                WebkitMaskImage: `radial-gradient(280px circle at ${spotlight.x}% ${spotlight.y}%, #000 0%, transparent 80%)`,
+              }}
+            />
+
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.35 }}
+              transition={{ duration: 0.55, ease: DN_EASE }}
+              className="relative z-10 select-none"
+            >
+              <VariableProximity
+                label="DevNote"
+                containerRef={wordmarkStageRef}
+                fromFontVariationSettings="'wght' 420, 'opsz' 36"
+                toFontVariationSettings="'wght' 900, 'opsz' 144"
+                radius={160}
+                falloff="gaussian"
+                smoothing={0.22}
+                scale={1.06}
+                lift={0.055}
+                fromColor="var(--dn-text-primary)"
+                toColor="var(--dn-brand-primary-text)"
+                disabled={prefersReducedMotion}
+                className="text-[clamp(4.25rem,17vw,13.5rem)] leading-[0.88] tracking-[-0.045em]"
+              />
+            </motion.div>
           </div>
 
-          {/* Link columns */}
-          {columns.map((col) => (
-            <div key={col.heading}>
-              <h3 className="mb-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-primary)]">
-                {col.heading}
-              </h3>
-              <ul className="space-y-2.5">
-                {col.links.map((link) => (
-                  <li key={link.label}>
-                    {link.to ? (
-                      <Link
-                        to={link.to}
-                        className="text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)]"
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <a
-                        href={link.href}
-                        target={link.external ? '_blank' : undefined}
-                        rel={link.external ? 'noopener noreferrer' : undefined}
-                        className="text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)]"
-                      >
-                        {link.label}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </AnimatedContent>
-
-        <div className="mt-12 border-t border-[var(--dn-border-subtle)] pt-6 text-center">
-          <p className="text-xs text-[var(--dn-text-muted)]">
-            © {new Date().getFullYear()} DevNote. Engineered by Abhinivesh S and DevaHarsheni.
-          </p>
+          <div className="border-t border-[var(--dn-border-subtle)] pt-6 text-center">
+            <p className="text-xs text-[var(--dn-text-muted)]">
+              © {new Date().getFullYear()} DevNote. Engineered by Abhinivesh S and DevaHarsheni.
+            </p>
+          </div>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </MotionConfig>
   );
 }

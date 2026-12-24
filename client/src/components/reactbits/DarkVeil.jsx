@@ -242,6 +242,7 @@ export const DarkVeil = ({
   opacity = 1,
   lightMode = false,
   paused = false,
+  onContextLost,
   dpr,
   className = '',
   ...rest
@@ -269,6 +270,7 @@ export const DarkVeil = ({
     opacity: clamp(opacity, 0, 1),
     lightMode,
     paused,
+    onContextLost,
     dpr,
   };
   const settingsRef = useRef(settings);
@@ -354,8 +356,10 @@ export const DarkVeil = ({
     let raf = 0;
     let last = 0;
     let visible = true;
+    let contextLost = false;
 
     const render = () => {
+      if (contextLost || gl.isContextLost()) return;
       const s = settingsRef.current;
       const presence = state.intro * state.intro * state.intro * (state.intro * (state.intro * 6 - 15) + 10);
       gl.bindVertexArray(vao);
@@ -419,7 +423,7 @@ export const DarkVeil = ({
 
     const frame = (now) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || contextLost || gl.isContextLost()) return;
       const s = settingsRef.current;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -462,7 +466,22 @@ export const DarkVeil = ({
     };
 
     const wake = () => {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && visible && !document.hidden && !contextLost) raf = requestAnimationFrame(frame);
+    };
+
+    const onWebGLContextLost = (event) => {
+      event.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      settingsRef.current.onContextLost?.();
+    };
+
+    const onWebGLContextRestored = () => {
+      contextLost = false;
+      last = 0;
+      resize();
+      wake();
     };
 
     const resize = () => {
@@ -516,6 +535,8 @@ export const DarkVeil = ({
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
+    canvas.addEventListener('webglcontextlost', onWebGLContextLost);
+    canvas.addEventListener('webglcontextrestored', onWebGLContextRestored);
     resize();
 
     let lastQuality = settingsRef.current.quality;
@@ -540,6 +561,8 @@ export const DarkVeil = ({
       window.removeEventListener('pointermove', onPointerMove);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('webglcontextlost', onWebGLContextLost);
+      canvas.removeEventListener('webglcontextrestored', onWebGLContextRestored);
       gl.deleteTexture(texture);
       gl.deleteFramebuffer(framebuffer);
       gl.deleteProgram(fieldProgram.program);

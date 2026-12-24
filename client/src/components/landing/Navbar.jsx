@@ -12,6 +12,7 @@ import { DN_EASE, DN_SPRING_SNAPPY, dropdownVariants } from '../motion';
 gsap.registerPlugin(useGSAP);
 
 const navLinks = [
+  { id: 'architecture', label: 'Architecture', href: '#architecture' },
   { id: 'features', label: 'Capabilities', href: '#features' },
   { id: 'workflow', label: 'Workflow', href: '#workflow' },
   { id: 'environment', label: 'Security', href: '#environment' },
@@ -22,7 +23,7 @@ const navLinks = [
 export default function Navbar({ heroReady = true }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [activeSection, setActiveSection] = useState('features');
+  const [activeSection, setActiveSection] = useState('architecture');
   const { resolvedTheme, toggleTheme } = useTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
   const navRef = useRef(null);
@@ -44,10 +45,9 @@ export default function Navbar({ heroReady = true }) {
     { scope: navRef, dependencies: [heroReady, prefersReducedMotion] }
   );
 
-  // Scroll-dependent appearance & active section tracking
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 18);
+      setIsScrolled(window.scrollY > 24);
     };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -87,30 +87,30 @@ export default function Navbar({ heroReady = true }) {
 
   return (
     <MotionConfig reducedMotion="user">
+      {/* Borderless minimal editorial navbar blending over Hero at rest and adopting a clean translucent surface on scroll */}
       <header
         ref={navRef}
-        className={`sticky top-0 z-40 transition-all duration-[var(--dn-duration-base)] ${
+        className={`sticky top-0 z-40 transition-colors duration-[var(--dn-duration-base)] ${
           isScrolled
-            ? 'border-b border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/92 shadow-[var(--dn-shadow-xs)] backdrop-blur-md'
-            : 'border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/88 backdrop-blur-sm'
+            ? 'bg-[var(--dn-bg-canvas)]/82 shadow-[0_1px_0_0_var(--dn-border-subtle)] backdrop-blur-md'
+            : 'bg-transparent'
         }`}
       >
         <nav
-          className={`mx-auto flex max-w-7xl items-center justify-between px-4 transition-[padding] duration-[var(--dn-duration-base)] sm:px-6 lg:px-8 ${
-            isScrolled ? 'py-2.5' : 'py-3.5'
-          }`}
+          className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
           aria-label="Main navigation"
         >
+          {/* Left: Brand Lockup */}
           <Link
             to="/"
-            className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            className="inline-flex items-center rounded-[var(--dn-radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             aria-label="DevNote home"
           >
             <DevNoteLogo size="sm" animated={false} />
           </Link>
 
-          {/* Desktop Navigation with Motion active pill */}
-          <ul className="hidden items-center gap-1 md:flex" role="list">
+          {/* Center: Clean unboxed text links with animated underline */}
+          <ul className="hidden items-center gap-6 lg:flex" role="list">
             {navLinks.map((link) => {
               const isActive = activeSection === link.id && isScrolled;
               return (
@@ -118,29 +118,29 @@ export default function Navbar({ heroReady = true }) {
                   <a
                     href={link.href}
                     onClick={() => setActiveSection(link.id)}
-                    className={`relative inline-flex items-center rounded-[var(--dn-radius-md)] px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--dn-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                    className={`relative py-1 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-[var(--dn-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
                       isActive
                         ? 'text-[var(--dn-text-primary)]'
                         : 'text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)]'
                     }`}
                   >
+                    <span>{link.label}</span>
                     {isActive && (
                       <motion.span
-                        layoutId="landing-nav-active-pill"
+                        layoutId="landing-nav-underline"
                         transition={DN_SPRING_SNAPPY}
                         aria-hidden="true"
-                        className="absolute inset-0 -z-10 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)]"
+                        className="absolute inset-x-0 -bottom-0.5 h-[1.5px] rounded-full bg-[var(--dn-brand-primary)]"
                       />
                     )}
-                    <span>{link.label}</span>
                   </a>
                 </li>
               );
             })}
           </ul>
 
-          {/* Desktop Actions */}
-          <div className="hidden items-center gap-2 md:flex">
+          {/* Right: Borderless theme switcher, Login link & primary action */}
+          <div className="hidden items-center gap-4 lg:flex">
             <button
               type="button"
               onClick={toggleTheme}
@@ -148,7 +148,7 @@ export default function Navbar({ heroReady = true }) {
                 resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
               }
               title={resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}
-              className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-[var(--dn-radius-md)] text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               <AnimatePresence mode="wait" initial={false}>
                 {resolvedTheme === 'dark' ? (
@@ -160,7 +160,7 @@ export default function Navbar({ heroReady = true }) {
                     transition={{ duration: 0.14, ease: DN_EASE }}
                     className="inline-flex"
                   >
-                    <Sun size={14} aria-hidden="true" />
+                    <Sun size={15} aria-hidden="true" />
                   </motion.span>
                 ) : (
                   <motion.span
@@ -171,7 +171,7 @@ export default function Navbar({ heroReady = true }) {
                     transition={{ duration: 0.14, ease: DN_EASE }}
                     className="inline-flex"
                   >
-                    <Moon size={14} aria-hidden="true" />
+                    <Moon size={15} aria-hidden="true" />
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -179,48 +179,48 @@ export default function Navbar({ heroReady = true }) {
 
             <Link
               to="/login"
-              className="rounded-[var(--dn-radius-md)] px-3 py-1.5 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="text-[13px] font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               Login
             </Link>
 
             <Link
               to="/signup"
-              className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-2 text-xs font-semibold text-[var(--dn-brand-primary-fg)] shadow-[var(--dn-shadow-xs)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
+              className="whitespace-nowrap rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-1.5 text-[13px] font-medium text-[var(--dn-brand-primary-fg)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
             >
               Get Started
             </Link>
           </div>
 
           {/* Mobile Controls */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-1.5 lg:hidden">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={
                 resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               {resolvedTheme === 'dark' ? (
-                <Sun size={15} aria-hidden="true" />
+                <Sun size={16} aria-hidden="true" />
               ) : (
-                <Moon size={15} aria-hidden="true" />
+                <Moon size={16} aria-hidden="true" />
               )}
             </button>
             <button
               type="button"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
               onClick={() => setMobileOpen((v) => !v)}
               aria-expanded={mobileOpen}
               aria-label="Toggle mobile menu"
             >
-              {mobileOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+              {mobileOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
             </button>
           </div>
         </nav>
 
-        {/* Responsive Mobile Drawer */}
+        {/* Responsive Mobile Menu */}
         <AnimatePresence>
           {mobileOpen && (
             <motion.div
@@ -229,9 +229,9 @@ export default function Navbar({ heroReady = true }) {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-4 pb-5 pt-3 md:hidden"
+              className="bg-[var(--dn-bg-canvas)]/96 px-4 pb-5 pt-2 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden"
             >
-              <ul className="space-y-1.5" role="list">
+              <ul className="space-y-1" role="list">
                 {navLinks.map((link) => (
                   <li key={link.id}>
                     <a
@@ -240,7 +240,7 @@ export default function Navbar({ heroReady = true }) {
                         setActiveSection(link.id);
                         setMobileOpen(false);
                       }}
-                      className="block rounded-[var(--dn-radius-md)] px-2.5 py-2 text-sm font-medium text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]"
+                      className="block rounded-[var(--dn-radius-md)] px-2 py-2 text-sm font-medium text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)]"
                     >
                       {link.label}
                     </a>
@@ -251,7 +251,7 @@ export default function Navbar({ heroReady = true }) {
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-4 py-2 text-center text-sm font-medium text-[var(--dn-text-primary)]"
+                  className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-4 py-2 text-center text-sm font-medium text-[var(--dn-text-primary)]"
                 >
                   Login
                 </Link>
