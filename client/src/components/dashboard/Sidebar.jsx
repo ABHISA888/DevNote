@@ -1,76 +1,96 @@
-import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { Rocket, ChevronLeft, ChevronRight } from 'lucide-react';
+import { NavLink, Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { SIDEBAR_NAV } from '../../constants/dashboardData';
+import { DevNoteLogo } from '../brand';
 
-/**
- * 🎓 TEACHING MOMENT: Sidebar.jsx
- * 
- * WHY THIS EXISTS:
- * The Sidebar is the primary navigation hub of our SaaS application. 
- * By isolating it into its own component, we separate the routing logic from the actual page content.
- * 
- * HOW SAAS DASHBOARDS USE IT:
- * In enterprise apps (Linear, Notion), the sidebar is a persistent stateful component. 
- * It stays mounted even as the user navigates between pages, which prevents unnecessary re-renders
- * and keeps the application feeling extremely fast (SPA behavior).
- * 
- * WHY IT'S REUSABLE:
- * We map over `SIDEBAR_NAV` from our constants file. If product managers later want to add an "Analytics" 
- * tab, we don't have to touch this JSX. We just add one line to the constants array.
- */
-export default function Sidebar({ isCollapsed, onToggle, isMobileMenuOpen, onMobileClose }) {
+export default function Sidebar({
+  isCollapsed,
+  onToggle,
+  isMobileMenuOpen,
+  onMobileClose,
+}) {
   return (
-    <aside 
-      className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#f8f9fe] border-r border-gray-100 transition-all duration-300 ${
+    <aside
+      aria-label="Primary workspace navigation"
+      className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] transition-[width,transform] duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)] ${
         isCollapsed ? 'w-20' : 'w-64'
       } ${
-        isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
+        isMobileMenuOpen
+          ? 'translate-x-0 shadow-[var(--dn-shadow-md)]'
+          : '-translate-x-full md:translate-x-0'
       }`}
     >
-      {/* ── Logo Section ── */}
-      <div className="flex h-16 items-center justify-between px-5 pt-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-600 shadow-md shadow-primary-200">
-            <Rocket className="h-5 w-5 text-white" />
-          </div>
-          {!isCollapsed && (
-            <div className="flex flex-col">
-              <span className="text-lg font-bold tracking-tight text-primary-700 leading-tight">DevNote</span>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Developer Workspace</span>
-            </div>
-          )}
-        </div>
+      {/* ── Brand Header ── */}
+      <div
+        className={`flex h-16 items-center border-b border-[var(--dn-border-subtle)] ${
+          isCollapsed ? 'justify-center px-3' : 'justify-between px-5'
+        }`}
+      >
+        <Link
+          to="/dashboard"
+          onClick={onMobileClose}
+          className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          aria-label="DevNote dashboard"
+        >
+          <DevNoteLogo
+            size="sm"
+            markSize={26}
+            showWordmark={!isCollapsed}
+            animated={false}
+          />
+        </Link>
+
+        {isMobileMenuOpen && (
+          <button
+            type="button"
+            onClick={onMobileClose}
+            aria-label="Close navigation menu"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* ── Navigation Links ── */}
-      <nav className="mt-8 flex flex-1 flex-col gap-1.5 px-3">
+      <nav className="mt-5 flex flex-1 flex-col gap-1 px-3" aria-label="Workspace modules">
         {SIDEBAR_NAV.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
               key={item.id}
               to={item.path}
+              onClick={onMobileClose}
+              title={isCollapsed ? item.label : undefined}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${
+                `dn-nav-item group relative flex items-center rounded-[var(--dn-radius-md)] px-3 py-2.5 text-sm font-medium transition-colors duration-[var(--dn-motion-fast)] ease-[var(--dn-spring-snappy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                  isCollapsed ? 'justify-center' : 'justify-start gap-3'
+                } ${
                   isActive
-                    ? 'bg-primary-600 text-white shadow-md shadow-primary-200'
-                    : 'text-slate-500 hover:bg-primary-50 hover:text-primary-600'
-                } ${isCollapsed ? 'justify-center' : 'justify-start'}`
+                    ? 'bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-text-primary)] font-semibold'
+                    : 'text-[var(--dn-text-secondary)] hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)]'
+                }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon 
-                    className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-primary-500'
-                    }`} 
-                    strokeWidth={isActive ? 2.5 : 2} 
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--dn-brand-primary)] transition-transform duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)]"
+                    />
+                  )}
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 transition-transform duration-[var(--dn-motion-fast)] ease-[var(--dn-spring-snappy)] ${
+                      isActive
+                        ? 'text-[var(--dn-brand-primary)] scale-[1.04]'
+                        : 'text-[var(--dn-text-muted)] group-hover:text-[var(--dn-text-primary)] group-hover:scale-[1.04]'
+                    }`}
+                    strokeWidth={isActive ? 2.25 : 1.9}
+                    aria-hidden="true"
                   />
                   {!isCollapsed && (
-                    <span className={`text-sm font-medium ${isActive ? 'font-semibold' : ''}`}>
-                      {item.label}
-                    </span>
+                    <span className="truncate">{item.label}</span>
                   )}
                 </>
               )}
@@ -80,12 +100,22 @@ export default function Sidebar({ isCollapsed, onToggle, isMobileMenuOpen, onMob
       </nav>
 
       {/* ── Collapse Toggle (Desktop Only) ── */}
-      <div className="hidden md:block border-t border-gray-100 p-4">
+      <div className="hidden border-t border-[var(--dn-border-subtle)] p-3 md:block">
         <button
+          type="button"
           onClick={onToggle}
-          className="flex w-full items-center justify-center rounded-lg bg-white p-2 text-slate-400 shadow-sm border border-gray-100 hover:bg-gray-50 hover:text-slate-600 transition"
+          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="flex w-full items-center justify-center gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
         >
-          {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          {isCollapsed ? (
+            <ChevronRight size={15} aria-hidden="true" />
+          ) : (
+            <>
+              <ChevronLeft size={15} aria-hidden="true" />
+              <span>Collapse</span>
+            </>
+          )}
         </button>
       </div>
     </aside>

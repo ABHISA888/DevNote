@@ -1,25 +1,41 @@
 import { useAuth } from '../../context/AuthContext';
+import { BlurText } from '../reactbits';
 
-/**
- * 🎓 TEACHING MOMENT: WelcomeSection.jsx
- * 
- * WHY THIS EXISTS:
- * The greeting header. Often, enterprise dashboards extract this into a component 
- * because the greeting logic (Morning/Afternoon/Evening) and user's first name 
- * require computation.
- */
+function getGreetingPrefix() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function WelcomeSection() {
   const { user } = useAuth();
-  const name = user?.name || 'Developer';
+  const name = user?.name?.trim() || 'Developer';
+  const greeting = `${getGreetingPrefix()}, ${name}`;
 
   return (
-    <div className="mb-8 border-b border-dashed border-gray-300 pb-6">
-      <h1 className="text-3xl font-extrabold tracking-tight text-slate-800">
-        Good Morning, {name} <span className="inline-block animate-wave origin-bottom-right">👋</span>
-      </h1>
-      <p className="mt-2 text-sm font-medium text-slate-500">
-        Here's what's happening with your projects today.
-      </p>
+    <div className="mb-8 flex flex-col gap-2 border-b border-[var(--dn-border-subtle)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--dn-accent-champagne-text)]">
+          Workspace Overview
+        </p>
+        <BlurText
+          as="h1"
+          text={greeting}
+          animateBy="words"
+          direction="bottom"
+          delay={45}
+          stepDuration={0.24}
+          blur={5}
+          distance={10}
+          trigger="load"
+          loop={false}
+          className="mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-3xl"
+        />
+        <p className="mt-1.5 text-sm text-[var(--dn-text-secondary)]">
+          Live status across your repositories, deadlines, and project workspaces.
+        </p>
+      </div>
     </div>
   );
 }

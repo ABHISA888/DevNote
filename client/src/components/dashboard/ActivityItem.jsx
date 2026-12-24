@@ -1,37 +1,32 @@
-/**
- * 🎓 TEACHING MOMENT: ActivityItem.jsx
- * 
- * WHY THIS EXISTS:
- * Represents a single row in an activity feed or timeline. 
- * By extracting it, we ensure uniform spacing, line-heights, and icon sizing across the feed.
- */
-export default function ActivityItem({ 
-  title, 
-  time, 
-  category, 
-  icon: Icon, 
-  iconBg, 
+export default function ActivityItem({
+  title,
+  time,
+  category,
+  icon: Icon,
+  iconBg,
   iconColor,
-  isLast 
+  isLast,
 }) {
   return (
-    <div className="relative flex items-start gap-4 pb-6 last:pb-0">
-      {/* Timeline connector line (hidden on the last item) */}
+    <div className="relative flex items-start gap-3.5 pb-5 last:pb-0">
       {!isLast && (
-        <div className="absolute left-4 top-10 -ml-px h-[calc(100%-1rem)] w-0.5 bg-gray-100" />
+        <div
+          aria-hidden="true"
+          className="absolute left-4 top-9 -ml-px h-[calc(100%-1rem)] w-px bg-[var(--dn-border-subtle)]"
+        />
       )}
 
-      {/* Status Icon */}
-      <div className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor} ring-4 ring-white`}>
-        <Icon size={14} strokeWidth={2.5} />
+      <div
+        className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--dn-border-subtle)] ${iconBg} ${iconColor} ring-4 ring-[var(--dn-bg-surface)]`}
+      >
+        <Icon size={14} strokeWidth={2} aria-hidden="true" />
       </div>
 
-      {/* Content */}
-      <div className="flex flex-col pt-1">
-        <span className="text-sm font-medium text-slate-700">{title}</span>
-        <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+      <div className="flex min-w-0 flex-col pt-1">
+        <span className="truncate text-sm font-medium text-[var(--dn-text-primary)]">{title}</span>
+        <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-[var(--dn-text-muted)]">
           <span>{time}</span>
-          <span>•</span>
+          <span aria-hidden="true">&middot;</span>
           <span>{category}</span>
         </div>
       </div>

@@ -1,57 +1,72 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import TopNavbar from '../components/dashboard/TopNavbar';
 import DashboardFooter from '../components/dashboard/DashboardFooter';
+import { PageTransition } from '../components/motion';
 
 /**
- * 🎓 TEACHING MOMENT: DashboardLayout.jsx
- * 
- * WHY THIS EXISTS:
- * A Layout component is a higher-order structural wrapper. It dictates the macro-level structure 
- * of the screen (e.g., Sidebar on the left, main content on the right). 
- * 
- * HOW SAAS DASHBOARDS USE IT:
- * By using React Router's `<Outlet />`, the Sidebar and Navbar never unmount when the user navigates 
- * from "Dashboard" to "Projects". Only the `<Outlet />` content changes. This is the foundation of 
- * a Single Page Application (SPA).
+ * DashboardLayout — Persistent authenticated application shell.
+ * Keeps Sidebar and TopNavbar mounted across route changes while applying
+ * lightweight compositor-only PageTransition animations to the active outlet.
  */
 export default function DashboardLayout() {
-  // Global state for sidebar collapse behavior (Desktop)
+  const location = useLocation();
+  const mainRef = useRef(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  // Global state for mobile sidebar overlay
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // Close mobile drawer and reset main scroll container on route navigation
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
+
   return (
-    <div className="flex h-screen w-full bg-[#eef0f8] font-sans text-slate-800 overflow-hidden">
+    <div className="flex h-screen w-full overflow-hidden bg-[var(--dn-bg-canvas)] font-sans text-[var(--dn-text-primary)]">
       {/* ── Mobile Sidebar Overlay ── */}
       {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm md:hidden"
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-[var(--dn-bg-overlay)] backdrop-blur-[2px] md:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
-      {/* ── Fixed Sidebar ── */}
-      <Sidebar 
-        isCollapsed={isSidebarCollapsed} 
-        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
+      {/* ── Persistent Sidebar ── */}
+      <Sidebar
+        isCollapsed={isSidebarCollapsed}
+        onToggle={() => setIsSidebarCollapsed((v) => !v)}
         isMobileMenuOpen={isMobileMenuOpen}
         onMobileClose={() => setIsMobileMenuOpen(false)}
       />
 
-      {/* ── Main Content Area (Dynamic Width based on Sidebar) ── */}
-      <div 
-        className={`flex flex-col flex-1 transition-all duration-300 w-full md:w-auto ${
+      {/* ── Main Content Column ── */}
+      <div
+        className={`flex flex-1 flex-col w-full md:w-auto transition-[margin-left] duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)] ${
           isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
         }`}
       >
         <TopNavbar onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
-        
-        {/* Scrollable content area */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden relative">
-          <div className="min-h-full flex flex-col">
-            <Outlet />
+
+        <main ref={mainRef} className="relative flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="flex min-h-full flex-col">
+            <PageTransition routeKey={location.pathname} className="flex-1">
+              <Outlet />
+            </PageTransition>
             <DashboardFooter />
           </div>
         </main>

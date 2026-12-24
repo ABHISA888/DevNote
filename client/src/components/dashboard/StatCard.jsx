@@ -1,69 +1,78 @@
-import React from 'react';
+import { SpotlightCard, CountUp } from '../reactbits';
 
-/**
- * 🎓 TEACHING MOMENT: StatCard.jsx
- * 
- * WHY THIS EXISTS:
- * Stat cards display high-level KPI (Key Performance Indicator) metrics.
- * By making this a generic reusable component, we ensure that adding a new stat 
- * (like "Total Revenue") requires zero new CSS — just passing new props.
- */
-export default function StatCard({ 
-  label, 
-  value, 
-  icon: Icon, 
-  iconColor, 
-  metaText, 
-  metaColor, 
-  type, 
-  progressValue,
-  fill,
-  layout = 'default'
+export default function StatCard({
+  label,
+  value,
+  numericValue,
+  suffix = '',
+  icon: Icon,
+  iconColor = 'text-[var(--dn-brand-primary)]',
+  metaText,
+  metaColor = 'text-[var(--dn-text-muted)]',
+  type,
+  progressValue = 0,
+  fill = false,
+  layout = 'default',
 }) {
+  const showCountUp = typeof numericValue === 'number' && !Number.isNaN(numericValue);
+
   return (
-    <div className="flex flex-col justify-between rounded-xl bg-white p-5 shadow-sm border border-gray-100 hover:shadow-md hover:border-primary-100 transition-all">
-      <h3 className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+    <SpotlightCard
+      className="dn-card-lift flex flex-col justify-between p-5"
+      intensity={0.18}
+      borderGlow={0.38}
+      spotlightSize={180}
+    >
+      <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--dn-text-muted)]">
         {label}
       </h3>
-      
+
       {layout === 'stacked' ? (
-        <div className="mt-4 flex flex-col items-center justify-center gap-1.5">
-          <span className="text-3xl font-extrabold text-slate-800 leading-none">
-            {value}
+        <div className="mt-4 flex flex-col items-start justify-center gap-1.5">
+          <span className="font-mono text-3xl font-semibold leading-none tracking-tight text-[var(--dn-text-primary)]">
+            {showCountUp ? (
+              <CountUp to={numericValue} suffix={suffix} duration={0.65} trigger="load" />
+            ) : (
+              value
+            )}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             {Icon && (
-              <Icon 
-                size={14} 
-                className={`${iconColor} ${fill ? 'fill-current' : ''}`} 
-                strokeWidth={2.5} 
+              <Icon
+                size={14}
+                className={`${iconColor} ${fill ? 'fill-current' : ''}`}
+                strokeWidth={2.2}
+                aria-hidden="true"
               />
             )}
             {metaText && (
-              <span className={`text-xs font-bold ${metaColor} whitespace-nowrap`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${metaColor}`}>
                 {metaText}
               </span>
             )}
           </div>
         </div>
       ) : (
-        <div className="mt-4 flex items-end justify-between">
-          <span className="text-3xl font-extrabold text-slate-800 leading-none">
-            {value}
+        <div className="mt-4 flex items-end justify-between gap-2">
+          <span className="font-mono text-3xl font-semibold leading-none tracking-tight text-[var(--dn-text-primary)]">
+            {showCountUp ? (
+              <CountUp to={numericValue} suffix={suffix} duration={0.65} trigger="load" />
+            ) : (
+              value
+            )}
           </span>
-          
+
           <div className="flex items-center gap-1.5 pb-0.5">
-            {/* Dynamic Meta Content */}
             {Icon && (
-              <Icon 
-                size={20} 
-                className={`${iconColor} ${fill ? 'fill-current' : ''}`} 
-                strokeWidth={2.5} 
+              <Icon
+                size={18}
+                className={`${iconColor} ${fill ? 'fill-current' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
               />
             )}
-            
             {metaText && (
-              <span className={`text-xs font-bold ${metaColor} whitespace-nowrap`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${metaColor}`}>
                 {metaText}
               </span>
             )}
@@ -71,15 +80,14 @@ export default function StatCard({
         </div>
       )}
 
-      {/* Progress Bar Variant */}
       {type === 'progress' && (
-        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-gray-100">
-          <div 
-            className="h-full rounded-full bg-primary-600" 
-            style={{ width: `${progressValue}%` }}
+        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-[var(--dn-bg-muted)]">
+          <div
+            className="h-full rounded-full bg-[var(--dn-brand-primary)] transition-[width] duration-[var(--dn-motion-slow)] ease-[var(--dn-spring-snappy)]"
+            style={{ width: `${Math.min(100, Math.max(0, progressValue))}%` }}
           />
         </div>
       )}
-    </div>
+    </SpotlightCard>
   );
 }

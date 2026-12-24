@@ -1,0 +1,84 @@
+/* ==========================================================================
+   DevNote Motion Architecture — Centralized Transitions & Reduced Motion
+   ========================================================================== */
+
+:root {
+  --dn-motion-fast: 120ms;
+  --dn-motion-standard: 200ms;
+  --dn-motion-page: 240ms;
+  --dn-motion-modal: 220ms;
+  --dn-motion-stagger: 45ms;
+  --dn-spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dn-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dn-menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dn-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dn-page-enter {
+    animation: dn-page-in var(--dn-motion-page) var(--dn-spring-snappy) both;
+  }
+
+  .dn-menu-enter {
+    animation: dn-menu-in var(--dn-motion-fast) var(--dn-spring-snappy) both;
+  }
+
+  dialog.dn-dialog[open] {
+    animation: dn-modal-in var(--dn-motion-modal) var(--dn-spring-snappy) both;
+  }
+
+  .dn-card-lift {
+    transition:
+      transform var(--dn-motion-standard) var(--dn-spring-snappy),
+      border-color var(--dn-motion-standard) var(--dn-spring-snappy),
+      box-shadow var(--dn-motion-standard) var(--dn-spring-snappy);
+  }
+
+  .dn-card-lift:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-page-enter,
+  .dn-menu-enter,
+  dialog.dn-dialog[open] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .dn-card-lift:hover {
+    transform: none !important;
+  }
+}
