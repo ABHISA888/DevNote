@@ -1,18 +1,9 @@
-import React from 'react';
 import StatCard from './StatCard';
 import { Star, CheckCircle2, FolderGit2 } from 'lucide-react';
 
-/**
- * 🎓 TEACHING MOMENT: Reusable Stat Grid with Dynamic Calculation
- * 
- * We map the computed project counts to the visual structure of the dashboard KPI blocks.
- * For sections not yet bound to a database collection (e.g. Tasks and Deadlines), we keep stable
- * placeholders to keep the layout complete while updating the rest with real data.
- */
 export default function StatsGrid({ projects = [] }) {
-  // Compute metrics dynamically from projects array
   const totalCount = projects.length;
-  
+
   const activeCount = projects.filter(
     (p) => p.status === 'In Progress' || p.status === 'active' || p.status === 'ACTIVE'
   ).length;
@@ -22,20 +13,16 @@ export default function StatsGrid({ projects = [] }) {
   ).length;
 
   const favoritesCount = projects.filter((p) => p.isFavorite).length;
-
-  // Calculate active percentage for the progress-style card
   const activePercent = totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 0;
 
-  // Calculate upcoming deadlines count (active projects with future deadlines within 7 days)
-  const upcomingDeadlinesCount = projects.filter(p => {
+  const upcomingDeadlinesCount = projects.filter((p) => {
     if (!p.deadline || p.status === 'Completed') return false;
     const diffTime = new Date(p.deadline) - new Date();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays >= 0 && diffDays <= 7;
   }).length;
 
-  // Calculate overall Health Score
-  const atRiskCount = projects.filter(p => {
+  const atRiskCount = projects.filter((p) => {
     if (p.priority === 'Critical') return true;
     if (p.deadline) {
       const diffTime = new Date(p.deadline) - new Date();
@@ -44,74 +31,85 @@ export default function StatsGrid({ projects = [] }) {
     }
     return false;
   }).length;
+
   const healthyCount = totalCount - atRiskCount;
   const healthScorePercent = totalCount > 0 ? Math.round((healthyCount / totalCount) * 100) : 100;
 
   let healthMetaText = 'Critical';
-  let healthMetaColor = 'text-red-500';
+  let healthMetaColor = 'text-[var(--dn-status-danger)]';
 
   if (healthScorePercent >= 90) {
     healthMetaText = 'Healthy';
-    healthMetaColor = 'text-emerald-500';
+    healthMetaColor = 'text-[var(--dn-status-success)]';
   } else if (healthScorePercent >= 75) {
     healthMetaText = 'Good';
-    healthMetaColor = 'text-blue-500';
+    healthMetaColor = 'text-[var(--dn-brand-primary)]';
   } else if (healthScorePercent >= 50) {
     healthMetaText = 'Warning';
-    healthMetaColor = 'text-orange-500';
+    healthMetaColor = 'text-[var(--dn-status-warning)]';
   }
 
   const stats = [
-    { 
-      id: 'total', 
-      label: 'TOTAL PROJECTS', 
-      value: String(totalCount), 
-      metaText: '+new', 
-      metaColor: 'text-indigo-600',
+    {
+      id: 'total',
+      label: 'TOTAL PROJECTS',
+      numericValue: totalCount,
+      value: String(totalCount),
+      metaText: totalCount === 1 ? 'workspace' : 'workspaces',
+      metaColor: 'text-[var(--dn-text-muted)]',
       icon: FolderGit2,
-      iconColor: 'text-indigo-500'
+      iconColor: 'text-[var(--dn-brand-primary)]',
     },
-    { 
-      id: 'active', 
-      label: 'ACTIVE', 
-      value: String(activeCount), 
-      type: 'progress', 
-      progressValue: activePercent 
+    {
+      id: 'active',
+      label: 'ACTIVE',
+      numericValue: activeCount,
+      value: String(activeCount),
+      type: 'progress',
+      progressValue: activePercent,
     },
-    { 
-      id: 'completed', 
-      label: 'COMPLETED', 
-      value: String(completedCount), 
-      icon: CheckCircle2, 
-      iconColor: 'text-emerald-500' 
+    {
+      id: 'completed',
+      label: 'COMPLETED',
+      numericValue: completedCount,
+      value: String(completedCount),
+      icon: CheckCircle2,
+      iconColor: 'text-[var(--dn-status-success)]',
     },
-    { 
-      id: 'deadlines', 
-      label: 'DEADLINES', 
+    {
+      id: 'deadlines',
+      label: 'DUE IN 7 DAYS',
+      numericValue: upcomingDeadlinesCount,
       value: String(upcomingDeadlinesCount),
-      metaText: upcomingDeadlinesCount > 0 ? 'Critical' : 'None', 
-      metaColor: upcomingDeadlinesCount > 0 ? 'text-red-500' : 'text-slate-500' 
+      metaText: upcomingDeadlinesCount > 0 ? 'Upcoming' : 'Clear',
+      metaColor:
+        upcomingDeadlinesCount > 0
+          ? 'text-[var(--dn-status-warning)]'
+          : 'text-[var(--dn-text-muted)]',
     },
-    { 
-      id: 'health', 
-      label: 'HEALTH SCORE', 
+    {
+      id: 'health',
+      label: 'HEALTH SCORE',
+      numericValue: healthScorePercent,
+      suffix: '%',
       value: `${healthScorePercent}%`,
-      metaText: `● ${healthMetaText}`, 
+      metaText: `● ${healthMetaText}`,
       metaColor: healthMetaColor,
-      layout: 'stacked'
+      layout: 'stacked',
     },
-    { 
-      id: 'favorites', 
-      label: 'FAVORITES', 
-      value: String(favoritesCount), 
-      icon: Star, 
-      iconColor: 'text-amber-500', 
-      fill: true 
+    {
+      id: 'favorites',
+      label: 'FAVORITES',
+      numericValue: favoritesCount,
+      value: String(favoritesCount),
+      icon: Star,
+      iconColor: 'text-[var(--dn-accent-champagne-text)]',
+      fill: true,
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6 mb-8 border-b border-dashed border-gray-300 pb-8">
+    <div className="mb-8 grid grid-cols-2 gap-4 border-b border-[var(--dn-border-subtle)] pb-8 md:grid-cols-3 lg:grid-cols-6">
       {stats.map((stat) => (
         <StatCard key={stat.id} {...stat} />
       ))}

@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-[var(--dn-brand-primary)] text-[var(--dn-brand-primary-fg)] border border-transparent hover:bg-[var(--dn-brand-primary-hover)] active:bg-[var(--dn-brand-primary-active)] shadow-[var(--dn-shadow-xs)]',
+    'bg-[var(--dn-brand-primary-btn,var(--dn-brand-primary))] text-[var(--dn-brand-primary-fg)] border border-transparent hover:bg-[var(--dn-brand-primary-hover)] active:bg-[var(--dn-brand-primary-active)] shadow-[var(--dn-shadow-xs)]',
   secondary:
     'bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] border border-[var(--dn-border-default)] hover:bg-[var(--dn-bg-subtle)] hover:border-[var(--dn-border-strong)] shadow-[var(--dn-shadow-xs)]',
   outline:

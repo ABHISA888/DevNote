@@ -1,19 +1,9 @@
-import React from 'react';
 import { Pin } from 'lucide-react';
 import PinnedProjectCard from './PinnedProjectCard';
 
-/**
- * 🎓 TEACHING MOMENT: Dense Layout Limits
- * 
- * In UI dashboards, sidebars have limited vertical space.
- * We filter for favorited projects and use `.slice(0, 3)` to cap the rendering to the top 3 items,
- * preventing layout breakages if a user favorites dozens of workspaces.
- */
 export default function PinnedProjects({ projects = [] }) {
-  // Filter for favorited projects
-  const pinnedList = projects.filter((p) => p.isFavorite).slice(0, 3);
+  const pinnedList = projects.filter((p) => p.isFavorite || p.isPinned).slice(0, 3);
 
-  // Helper to derive progress
   const getProgress = (status) => {
     if (status === 'Completed') return 100;
     if (status === 'In Review') return 75;
@@ -22,29 +12,39 @@ export default function PinnedProjects({ projects = [] }) {
   };
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-800">Pinned Projects</h2>
-        <Pin size={16} className="text-indigo-600" />
+    <section
+      aria-labelledby="pinned-projects-heading"
+      className="rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-6 shadow-[var(--dn-shadow-xs)]"
+    >
+      <div className="mb-5 flex items-center justify-between">
+        <h2
+          id="pinned-projects-heading"
+          className="text-base font-semibold tracking-[-0.015em] text-[var(--dn-text-primary)]"
+        >
+          Pinned Projects
+        </h2>
+        <span className="flex h-7 w-7 items-center justify-center rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary)]">
+          <Pin size={14} aria-hidden="true" />
+        </span>
       </div>
-      
-      <div className="flex flex-col gap-4">
+
+      <div className="flex flex-col gap-3">
         {pinnedList.length === 0 ? (
-          <p className="text-xs font-semibold text-slate-400 py-2">
-            No pinned projects. Favorite a project to see it here!
+          <p className="py-3 text-xs font-medium text-[var(--dn-text-muted)]">
+            No pinned projects yet. Favorite or pin a project to keep it within reach.
           </p>
         ) : (
           pinnedList.map((project) => (
-            <PinnedProjectCard 
+            <PinnedProjectCard
               key={project._id || project.id}
               id={project._id || project.id}
               title={project.name}
-              badges={(project.techStack || []).slice(0, 2)} // Show max 2 badges in dense layout
+              badges={(project.techStack || []).slice(0, 2)}
               progressPercent={getProgress(project.status)}
             />
           ))
         )}
       </div>
-    </div>
+    </section>
   );
 }

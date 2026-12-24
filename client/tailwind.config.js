@@ -8,7 +8,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Legacy scales preserved for existing pages until Phase 2+ page adoption
+        // Legacy scales preserved for unredesigned secondary pages
         primary: {
           50: '#eef2ff',
           100: '#e0e7ff',
@@ -26,14 +26,13 @@ export default {
           800: '#1e293b',
           700: '#334155',
         },
-        // DevNote Brand & Semantic Tokens
+        // DevNote Midnight Studio Brand & Semantic Tokens
         dn: {
-          obsidian: '#101413',
-          graphite: '#202622',
-          forest: '#46685B',
-          champagne: '#C5A477',
-          stone: '#E4E1D9',
-          ivory: '#F8F7F4',
+          midnight: '#08090D',
+          studio: '#13141C',
+          elevatedRaw: '#20212B',
+          violet: '#8B5CF6',
+          highlight: '#B9A4FF',
           canvas: 'var(--dn-bg-canvas)',
           surface: 'var(--dn-bg-surface)',
           elevated: 'var(--dn-bg-elevated)',
@@ -46,10 +45,11 @@ export default {
           'border-subtle': 'var(--dn-border-subtle)',
           'border-strong': 'var(--dn-border-strong)',
           brand: 'var(--dn-brand-primary)',
+          'brand-btn': 'var(--dn-brand-primary-btn)',
           'brand-hover': 'var(--dn-brand-primary-hover)',
           'brand-fg': 'var(--dn-brand-primary-fg)',
-          accent: 'var(--dn-accent-champagne)',
-          'accent-text': 'var(--dn-accent-champagne-text)',
+          accent: 'var(--dn-accent-highlight)',
+          'accent-text': 'var(--dn-brand-primary-text)',
         },
       },
       fontFamily: {

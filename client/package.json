@@ -13,6 +13,7 @@
     "@hookform/resolvers": "^3.9.0",
     "axios": "^1.7.0",
     "lucide-react": "^1.24.0",
+    "motion": "^15.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.53.0",

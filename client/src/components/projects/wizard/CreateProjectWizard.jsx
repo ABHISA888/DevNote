@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { X, ChevronLeft, ChevronRight, Sparkles, Pencil } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { modalBackdropVariants, modalPanelVariants } from '../../motion';
 
 import StepIndicator from './StepIndicator';
 import BasicInfoStep from './BasicInfoStep';
@@ -73,6 +75,8 @@ export default function CreateProjectWizard({
 }) {
   const [step, setStep] = useState(1);
   const [projectData, setProjectData] = useState(INITIAL_PROJECT_DATA);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const previousFocusRef = useRef(null);
 
   // Helper to format Date string to YYYY-MM-DD for date inputs
   const formatDateToInput = (dateString) => {
@@ -86,10 +90,12 @@ export default function CreateProjectWizard({
     }
   };
 
-  // Re-seed state each time the modal opens so stale data never leaks.
+  // Re-seed state each time the modal opens and restore focus on close.
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement;
       setStep(1);
+      setIsSubmitting(false);
       if (mode === 'edit' && initialData) {
         setProjectData({
           ...INITIAL_PROJECT_DATA,
@@ -100,10 +106,25 @@ export default function CreateProjectWizard({
       } else {
         setProjectData(INITIAL_PROJECT_DATA);
       }
+    } else if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      requestAnimationFrame(() => {
+        if (document.contains(target)) target.focus();
+      });
     }
   }, [isOpen, mode, initialData]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   const handleUpdate = (fields) => {
     setProjectData((prev) => ({ ...prev, ...fields }));
@@ -185,8 +206,6 @@ export default function CreateProjectWizard({
         payload.deadline = new Date(projectData.deadline).toISOString();
       }
 
-      console.log('Final serialized payload for backend:', payload);
-
       const result = await projectService.createProject(payload);
       
       if (result.success) {
@@ -257,10 +276,16 @@ export default function CreateProjectWizard({
   };
 
   const handleSubmit = async () => {
-    if (mode === 'edit') {
-      await handleUpdateProject();
-    } else {
-      await handleCreateProject();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (mode === 'edit') {
+        await handleUpdateProject();
+      } else {
+        await handleCreateProject();
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -285,82 +310,117 @@ export default function CreateProjectWizard({
   const isNextDisabled = !validateStep();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-0 sm:p-4">
-      {/* Centered modal container */}
-      <div className="relative flex h-full w-full flex-col bg-[#f8f9fe] shadow-2xl transition-all sm:max-w-4xl sm:h-[85vh] sm:rounded-2xl overflow-hidden">
-        
-        {/* Progress Bar Header wrapper */}
-        <div className="h-1 w-full bg-gray-100">
-          <div 
-            className="h-full bg-primary-600 transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-
-        {/* Wizard Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 bg-white px-5 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
-              {mode === 'edit' ? <Pencil size={16} /> : <Sparkles size={16} />}
-            </div>
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
-                {mode === 'edit' ? 'Edit Project' : 'Initialize Workspace'}
-              </h2>
-              <p className="text-[10px] font-semibold text-slate-400">DEVNOTE SYSTEM BUILDER</p>
-            </div>
-          </div>
-          <button 
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-            aria-label="Close wizard"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="create-project-wizard-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isSubmitting) onClose();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={mode === 'edit' ? 'Edit Project' : 'Initialize Workspace'}
           >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Horizontal Step Nav Indicators */}
-        <StepIndicator currentStep={step} />
-
-        {/* Scrollable Form Area */}
-        <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-          {renderStepContent()}
-        </div>
-
-        {/* Footer Navigation Bar */}
-        <div className="flex items-center justify-between border-t border-gray-100 bg-white px-5 py-4 sm:px-8">
-          <button
-            type="button"
-            onClick={step === 1 ? onClose : handlePrev}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50"
-          >
-            {step === 1 ? 'Cancel' : <><ChevronLeft size={14} /> Back</>}
-          </button>
-
-          {step < 5 ? (
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={isNextDisabled}
-              className={`flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-bold text-white shadow-md transition ${
-                isNextDisabled
-                  ? 'bg-slate-300 shadow-none cursor-not-allowed'
-                  : 'bg-primary-600 shadow-primary-600/20 hover:bg-primary-700 active:scale-95'
-              }`}
+            {/* Centered modal container */}
+            <motion.div
+              key="create-project-wizard-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative flex h-full w-full flex-col bg-[#f8f9fe] shadow-2xl sm:max-w-4xl sm:h-[85vh] sm:rounded-2xl overflow-hidden"
             >
-              Next <ChevronRight size={14} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="flex items-center gap-1.5 rounded-lg bg-primary-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95"
-            >
-              {mode === 'edit' ? 'Save Changes' : 'Create Project'}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+              {/* Progress Bar Header wrapper */}
+              <div className="h-1 w-full bg-gray-100">
+                <div
+                  className="h-full bg-primary-600 transition-all duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              {/* Wizard Header */}
+              <div className="flex items-center justify-between border-b border-gray-100 bg-white px-5 py-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+                    {mode === 'edit' ? <Pencil size={16} /> : <Sparkles size={16} />}
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
+                      {mode === 'edit' ? 'Edit Project' : 'Initialize Workspace'}
+                    </h2>
+                    <p className="text-[10px] font-semibold text-slate-400">DEVNOTE SYSTEM BUILDER</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => !isSubmitting && onClose()}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition disabled:opacity-40"
+                  aria-label="Close wizard"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Horizontal Step Nav Indicators */}
+              <StepIndicator currentStep={step} />
+
+              {/* Scrollable Form Area */}
+              <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+                {renderStepContent()}
+              </div>
+
+              {/* Footer Navigation Bar */}
+              <div className="flex items-center justify-between border-t border-gray-100 bg-white px-5 py-4 sm:px-8">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={step === 1 ? onClose : handlePrev}
+                  className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {step === 1 ? 'Cancel' : <><ChevronLeft size={14} /> Back</>}
+                </button>
+
+                {step < 5 ? (
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={isNextDisabled || isSubmitting}
+                    className={`flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-bold text-white shadow-md transition ${
+                      isNextDisabled || isSubmitting
+                        ? 'bg-slate-300 shadow-none cursor-not-allowed'
+                        : 'bg-primary-600 shadow-primary-600/20 hover:bg-primary-700 active:scale-95'
+                    }`}
+                  >
+                    Next <ChevronRight size={14} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleSubmit}
+                    className="flex items-center gap-1.5 rounded-lg bg-primary-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSubmitting
+                      ? mode === 'edit'
+                        ? 'Saving...'
+                        : 'Creating...'
+                      : mode === 'edit'
+                      ? 'Save Changes'
+                      : 'Create Project'}
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

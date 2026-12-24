@@ -1,61 +1,192 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import Sidebar from '../components/dashboard/Sidebar';
 import TopNavbar from '../components/dashboard/TopNavbar';
 import DashboardFooter from '../components/dashboard/DashboardFooter';
+import CommandPalette from '../components/dashboard/CommandPalette';
+import CreateProjectWizard from '../components/projects/wizard/CreateProjectWizard';
+import CreateTaskModal from '../components/tasks/CreateTaskModal';
+import { modalBackdropVariants, PageTransition } from '../components/motion';
+import { projectService } from '../services/api/projectService';
 
 /**
- * 🎓 TEACHING MOMENT: DashboardLayout.jsx
- * 
- * WHY THIS EXISTS:
- * A Layout component is a higher-order structural wrapper. It dictates the macro-level structure 
- * of the screen (e.g., Sidebar on the left, main content on the right). 
- * 
- * HOW SAAS DASHBOARDS USE IT:
- * By using React Router's `<Outlet />`, the Sidebar and Navbar never unmount when the user navigates 
- * from "Dashboard" to "Projects". Only the `<Outlet />` content changes. This is the foundation of 
- * a Single Page Application (SPA).
+ * DashboardLayout — Persistent Midnight Studio application shell.
+ * Keeps Sidebar & TopNavbar mounted across routes, manages Ctrl+K/Cmd+K
+ * Command Palette, and coordinates non-duplicate project data with DashboardPage.
  */
 export default function DashboardLayout() {
-  // Global state for sidebar collapse behavior (Desktop)
+  const location = useLocation();
+  const mainRef = useRef(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  // Global state for mobile sidebar overlay
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+
+  // Shared authorized project cache populated either by DashboardPage or lazy palette open
+  const [shellProjects, setShellProjects] = useState([]);
+  const [hasShellProjects, setHasShellProjects] = useState(false);
+  const dashboardHandlersRef = useRef(null);
+
+  // Shell-level fallback modals when Command Palette triggers creation off-dashboard
+  const [isShellWizardOpen, setIsShellWizardOpen] = useState(false);
+  const [isShellTaskOpen, setIsShellTaskOpen] = useState(false);
+
+  const registerDashboardShell = useCallback((handlers) => {
+    dashboardHandlersRef.current = handlers;
+  }, []);
+
+  const syncShellProjects = useCallback((list) => {
+    setShellProjects(Array.isArray(list) ? list : []);
+    setHasShellProjects(true);
+  }, []);
+
+  // Reset mobile drawer, scroll container, and clear dashboard handlers off /dashboard
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    if (location.pathname !== '/dashboard') {
+      dashboardHandlersRef.current = null;
+    }
+  }, [location.pathname]);
+
+  // Lazy load authorized projects ONLY when opening palette on a non-dashboard route
+  const openPalette = useCallback(async () => {
+    setIsPaletteOpen(true);
+    if (!hasShellProjects && !dashboardHandlersRef.current) {
+      try {
+        const res = await projectService.getProjects();
+        if (res?.success) {
+          setShellProjects(res.data || []);
+          setHasShellProjects(true);
+        }
+      } catch {
+        // Keep navigation & creation actions available if projects fail to fetch
+      }
+    }
+  }, [hasShellProjects]);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (isPaletteOpen) {
+          setIsPaletteOpen(false);
+        } else {
+          openPalette();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape' && isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [isPaletteOpen, isMobileMenuOpen, openPalette]);
+
+  const handlePaletteCreateProject = useCallback(() => {
+    if (dashboardHandlersRef.current?.openNewProject) {
+      dashboardHandlersRef.current.openNewProject();
+    } else {
+      setIsShellWizardOpen(true);
+    }
+  }, []);
+
+  const handlePaletteImportGithub = useCallback(() => {
+    if (dashboardHandlersRef.current?.openImportGithub) {
+      dashboardHandlersRef.current.openImportGithub();
+    } else {
+      setIsShellWizardOpen(true);
+    }
+  }, []);
+
+  const handlePaletteCreateTask = useCallback(() => {
+    if (dashboardHandlersRef.current?.openCreateTask) {
+      dashboardHandlersRef.current.openCreateTask();
+    } else {
+      setIsShellTaskOpen(true);
+    }
+  }, []);
 
   return (
-    <div className="flex h-screen w-full bg-[#eef0f8] font-sans text-slate-800 overflow-hidden">
-      {/* ── Mobile Sidebar Overlay ── */}
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-screen w-full overflow-hidden bg-[var(--dn-bg-canvas)] font-sans text-[var(--dn-text-primary)]">
+        {/* Mobile Sidebar Backdrop */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              key="mobile-backdrop"
+              variants={modalBackdropVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              aria-hidden="true"
+              className="fixed inset-0 z-40 bg-[var(--dn-bg-overlay)] backdrop-blur-[2px] md:hidden"
+              onClick={() => setIsMobileMenuOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Persistent Sidebar */}
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          onToggle={() => setIsSidebarCollapsed((v) => !v)}
+          isMobileMenuOpen={isMobileMenuOpen}
+          onMobileClose={() => setIsMobileMenuOpen(false)}
         />
-      )}
 
-      {/* ── Fixed Sidebar ── */}
-      <Sidebar 
-        isCollapsed={isSidebarCollapsed} 
-        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
-        isMobileMenuOpen={isMobileMenuOpen}
-        onMobileClose={() => setIsMobileMenuOpen(false)}
-      />
+        {/* Main Content Column */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopNavbar
+            onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+            onOpenCommandPalette={openPalette}
+          />
 
-      {/* ── Main Content Area (Dynamic Width based on Sidebar) ── */}
-      <div 
-        className={`flex flex-col flex-1 transition-all duration-300 w-full md:w-auto ${
-          isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
-        }`}
-      >
-        <TopNavbar onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
-        
-        {/* Scrollable content area */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden relative">
-          <div className="min-h-full flex flex-col">
-            <Outlet />
-            <DashboardFooter />
-          </div>
-        </main>
+          <main ref={mainRef} className="relative flex-1 overflow-y-auto overflow-x-hidden">
+            <div className="flex min-h-full flex-col">
+              <PageTransition routeKey={location.pathname} className="flex-1">
+                <Outlet
+                  context={{
+                    syncShellProjects,
+                    registerDashboardShell,
+                    openCommandPalette: openPalette,
+                  }}
+                />
+              </PageTransition>
+              <DashboardFooter />
+            </div>
+          </main>
+        </div>
+
+        <CommandPalette
+          isOpen={isPaletteOpen}
+          onClose={() => setIsPaletteOpen(false)}
+          projects={shellProjects}
+          onCreateProject={handlePaletteCreateProject}
+          onImportGithub={handlePaletteImportGithub}
+          onCreateTask={handlePaletteCreateTask}
+        />
+
+        <CreateProjectWizard
+          isOpen={isShellWizardOpen}
+          onClose={() => setIsShellWizardOpen(false)}
+          onProjectCreated={(created) => {
+            if (created) {
+              setShellProjects((prev) => [created, ...prev]);
+            }
+            setIsShellWizardOpen(false);
+          }}
+        />
+
+        <CreateTaskModal
+          isOpen={isShellTaskOpen}
+          onClose={() => setIsShellTaskOpen(false)}
+        />
       </div>
-    </div>
+    </MotionConfig>
   );
 }

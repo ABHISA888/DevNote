@@ -1,27 +1,51 @@
-import { useState } from 'react';
-import { Search, Bell, Menu, LogOut, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { Search, Bell, Menu, LogOut, User, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useTheme } from '../../context/ThemeContext';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { DN_EASE, dropdownVariants } from '../motion';
 
-/**
- * 🎓 TEACHING MOMENT: TopNavbar.jsx
- * 
- * WHY THIS EXISTS:
- * The TopNavbar provides global context and actions that are unrelated to the specific page 
- * the user is on. Things like global search and global notifications
- * belong here because they apply to the entire workspace.
- * 
- * DATA FLOW:
- * The user profile data is retrieved dynamically from `useAuth()`.
- */
-export default function TopNavbar({ onOpenMobileMenu }) {
+const ROUTE_LABELS = {
+  '/dashboard': 'Command Center',
+  '/projects': 'Projects',
+  '/tasks': 'Tasks',
+  '/notes': 'Notes',
+  '/settings': 'Settings',
+  '/profile': 'Profile',
+  '/notifications': 'Notifications',
+};
+
+export default function TopNavbar({
+  onOpenMobileMenu,
+  onOpenCommandPalette,
+}) {
   const { user, logout } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const userName = user?.name || 'Developer';
   const userEmail = user?.email || '';
-  const userAvatar = user?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${userName}&backgroundColor=6366f1`;
+  const userAvatar =
+    user?.avatar ||
+    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+      userName
+    )}&backgroundColor=6741D9`;
+
+  const routeLabel =
+    ROUTE_LABELS[location.pathname] ||
+    (location.pathname.startsWith('/workspace/') ? 'Workspace' : 'DevNote');
+
+  useEffect(() => {
+    if (!isDropdownOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsDropdownOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDropdownOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -29,92 +53,176 @@ export default function TopNavbar({ onOpenMobileMenu }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-gray-100 bg-white/80 px-4 sm:px-6 backdrop-blur-md">
-      {/* ── Left: Global Search & Mobile Menu ── */}
-      <div className="flex w-full max-w-md items-center gap-3">
-        <button 
-          onClick={onOpenMobileMenu}
-          className="md:hidden p-2 -ml-2 text-slate-500 hover:bg-gray-100 rounded-lg transition"
-        >
-          <Menu size={20} />
-        </button>
-        <div className="relative w-full hidden sm:block">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
-            <Search size={16} />
-          </div>
-          <input
-            type="text"
-            placeholder="Search projects, tasks, or settings..."
-            className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-10 pr-4 text-sm text-slate-700 placeholder-gray-400 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
-          />
-        </div>
-      </div>
-
-      {/* ── Right: User Actions ── */}
-      <div className="flex items-center gap-5">
-        {/* Notifications */}
-        <button className="relative text-gray-400 transition hover:text-slate-600">
-          <Bell size={18} />
-          {/* Notification dot indicator */}
-          <span className="absolute right-0 top-0 h-2 w-2 rounded-full bg-red-500 border border-white"></span>
-        </button>
-
-        {/* User Profile Dropdown */}
-        <div className="relative">
-          <button 
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center gap-3 transition hover:opacity-80 focus:outline-none"
+    <MotionConfig reducedMotion="user">
+      <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-4 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/95 px-4 backdrop-blur-sm sm:px-6">
+        {/* Left: Mobile Drawer Trigger, Route Context & Command Palette Trigger */}
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open navigation menu"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)] md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
           >
-            <div className="h-8 w-8 overflow-hidden rounded-full bg-primary-100 ring-2 ring-white">
-              <img 
-                src={userAvatar} 
-                alt="User Avatar" 
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <span className="text-sm font-semibold text-slate-700 hidden sm:block">{userName}</span>
+            <Menu size={16} aria-hidden="true" />
           </button>
 
-          {isDropdownOpen && (
-            <>
-              {/* Click-away backdrop */}
-              <div 
-                className="fixed inset-0 z-30 cursor-default" 
-                onClick={() => setIsDropdownOpen(false)}
+          <div className="hidden items-center gap-2 lg:flex">
+            <span className="font-mono text-xs text-[var(--dn-text-muted)]">devnote /</span>
+            <span className="text-xs font-semibold text-[var(--dn-text-primary)]">
+              {routeLabel}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            aria-label="Open command palette (Ctrl+K)"
+            className="group flex h-8 w-full max-w-[210px] items-center justify-between gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2.5 text-xs text-[var(--dn-text-muted)] transition-all duration-[var(--dn-motion-fast)] hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-secondary)] sm:max-w-[280px] lg:ml-3 focus-visible:max-w-[320px] focus-visible:border-[var(--dn-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Search
+                size={13}
+                aria-hidden="true"
+                className="shrink-0 text-[var(--dn-text-muted)] transition-colors group-hover:text-[var(--dn-brand-primary-text)]"
               />
-              
-              <div className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-100 bg-white p-1.5 shadow-lg ring-1 ring-black/5 z-40">
-                <div className="px-3 py-2 border-b border-gray-100 mb-1">
-                  <p className="text-xs font-semibold text-slate-800 truncate">{userName}</p>
-                  <p className="text-[10px] text-slate-400 truncate">{userEmail}</p>
-                </div>
-                
-                <button
-                  onClick={() => {
-                    setIsDropdownOpen(false);
-                    navigate('/profile');
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-600 hover:bg-slate-50 transition"
-                >
-                  <User size={14} className="text-slate-400" />
-                  My Profile
-                </button>
-                
-                <button
-                  onClick={() => {
-                    setIsDropdownOpen(false);
-                    handleLogout();
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 transition"
-                >
-                  <LogOut size={14} className="text-red-400" />
-                  Sign Out
-                </button>
-              </div>
-            </>
-          )}
+              <span className="truncate">Search or run command...</span>
+            </span>
+            <kbd
+              aria-hidden="true"
+              className="hidden shrink-0 rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-muted)] sm:inline-block"
+            >
+              Ctrl K
+            </kbd>
+          </button>
         </div>
-      </div>
-    </header>
+
+        {/* Right: Animated Theme Switch, Notifications & Profile Menu */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+            }
+            title={resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}
+            className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)] transition-colors duration-[var(--dn-motion-fast)] hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {resolvedTheme === 'dark' ? (
+                <motion.span
+                  key="sun"
+                  initial={{ opacity: 0, rotate: -35, scale: 0.8 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: 35, scale: 0.8 }}
+                  transition={{ duration: 0.14, ease: DN_EASE }}
+                  className="inline-flex"
+                >
+                  <Sun size={14} aria-hidden="true" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="moon"
+                  initial={{ opacity: 0, rotate: 35, scale: 0.8 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: -35, scale: 0.8 }}
+                  transition={{ duration: 0.14, ease: DN_EASE }}
+                  className="inline-flex"
+                >
+                  <Moon size={14} aria-hidden="true" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            aria-label="Notifications"
+            className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            <Bell size={14} aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--dn-brand-primary)]"
+            />
+          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen((v) => !v)}
+              aria-expanded={isDropdownOpen}
+              aria-haspopup="menu"
+              className="flex items-center gap-2 rounded-[var(--dn-radius-md)] border border-transparent px-1.5 py-1 transition-colors hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            >
+              <div className="h-6 w-6 overflow-hidden rounded-full border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)]">
+                <img src={userAvatar} alt={userName} className="h-full w-full object-cover" />
+              </div>
+              <span className="hidden text-xs font-medium text-[var(--dn-text-primary)] sm:block">
+                {userName}
+              </span>
+            </button>
+
+            <AnimatePresence>
+              {isDropdownOpen && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="fixed inset-0 z-30 cursor-default"
+                    onClick={() => setIsDropdownOpen(false)}
+                  />
+
+                  <motion.div
+                    key="profile-dropdown"
+                    role="menu"
+                    aria-label="User profile menu"
+                    variants={dropdownVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="absolute right-0 z-40 mt-2 w-56 origin-top-right rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-1.5 shadow-[var(--dn-shadow-md)]"
+                  >
+                    <div className="mb-1 border-b border-[var(--dn-border-subtle)] px-2.5 py-2">
+                      <p className="truncate text-xs font-semibold text-[var(--dn-text-primary)]">
+                        {userName}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--dn-text-muted)]">
+                        {userEmail}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsDropdownOpen(false);
+                        navigate('/profile');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                    >
+                      <User size={13} className="text-[var(--dn-text-muted)]" aria-hidden="true" />
+                      <span>My Profile</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsDropdownOpen(false);
+                        handleLogout();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-semibold text-[var(--dn-status-danger)] transition-colors hover:bg-[var(--dn-status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                    >
+                      <LogOut size={13} aria-hidden="true" />
+                      <span>Sign Out</span>
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </header>
+    </MotionConfig>
   );
 }
