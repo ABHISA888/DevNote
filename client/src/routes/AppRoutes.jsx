@@ -1,10 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 
-// ─── Public Pages (LandingPage lazy-loaded so GSAP/WebGL stay off dashboard bundle) ──
+// ─── Public Pages (lazy-loaded to keep GSAP & WebGL out of dashboard entry) ──
 const LandingPage = lazy(() => import('../pages/landing/LandingPage'));
 import LoginPage from '../pages/auth/LoginPage';
 import SignupPage from '../pages/auth/SignupPage';
+import AuthLayout from '../components/auth/AuthLayout';
 import ContactPage from '../pages/contact/ContactPage';
 
 // ─── Protected Routes Wrapper ──────────────────────────────────────────────────
@@ -40,8 +41,10 @@ export default function AppRoutes() {
           </Suspense>
         }
       />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/workspace/invite/:inviteToken" element={<InvitePage />} />
 
