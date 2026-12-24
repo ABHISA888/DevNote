@@ -8,16 +8,16 @@ const SIZE_CLASSES = {
 
 const TONE_WORDMARK = {
   auto: {
-    primary: 'text-[var(--dn-text-primary,#101413)]',
-    secondary: 'text-[var(--dn-text-secondary,#3E4742)]',
+    primary: 'text-[var(--dn-text-primary,#F5F6FA)]',
+    secondary: 'text-[var(--dn-text-secondary,#A0A3B3)]',
   },
   light: {
-    primary: 'text-[#101413]',
-    secondary: 'text-[#3E4742]',
+    primary: 'text-[#171823]',
+    secondary: 'text-[#686B7D]',
   },
   dark: {
-    primary: 'text-[#F8F7F4]',
-    secondary: 'text-[#C9C5BC]',
+    primary: 'text-[#F5F6FA]',
+    secondary: 'text-[#A0A3B3]',
   },
 };
 

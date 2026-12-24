@@ -27,15 +27,15 @@ export default function Loader({
       <div className="relative flex items-center justify-center">
         <div
           aria-hidden="true"
-          className={`${ringClass} rounded-full border-[var(--dn-border-subtle,#e4e1d9)]`}
+          className={`${ringClass} rounded-full border-[var(--dn-border-subtle,#292b36)]`}
         />
         <div
           aria-hidden="true"
-          className={`dn-spin absolute ${ringClass} rounded-full border-transparent border-t-[var(--dn-brand-primary,#46685b)]`}
+          className={`dn-spin absolute ${ringClass} rounded-full border-transparent border-t-[var(--dn-brand-primary,#8b5cf6)]`}
         />
       </div>
       {label && (
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted,#59635e)]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted,#888c9e)]">
           {label}
         </p>
       )}

@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 
 const ThemeContext = createContext({
-  theme: 'system',
-  resolvedTheme: 'light',
+  theme: 'dark',
+  resolvedTheme: 'dark',
   setTheme: () => {},
   toggleTheme: () => {},
 });
@@ -15,16 +15,17 @@ const getSystemPrefersDark = () =>
 const resolveThemeValue = (themePreference) => {
   if (themePreference === 'dark') return 'dark';
   if (themePreference === 'light') return 'light';
-  return getSystemPrefersDark() ? 'dark' : 'light';
+  if (themePreference === 'system') return getSystemPrefersDark() ? 'dark' : 'light';
+  return 'dark';
 };
 
 export function ThemeProvider({ children, defaultTheme }) {
   const [theme, setThemeState] = useState(() => {
     if (defaultTheme) return defaultTheme;
     try {
-      return localStorage.getItem('theme') || 'system';
+      return localStorage.getItem('theme') || 'dark';
     } catch {
-      return 'system';
+      return 'dark';
     }
   });
 

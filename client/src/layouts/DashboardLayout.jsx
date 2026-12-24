@@ -6,19 +6,20 @@ import DashboardFooter from '../components/dashboard/DashboardFooter';
 import { PageTransition } from '../components/motion';
 
 /**
- * DashboardLayout — Persistent authenticated application shell.
- * Keeps Sidebar and TopNavbar mounted across route changes while applying
- * lightweight compositor-only PageTransition animations to the active outlet.
+ * DashboardLayout — Persistent Midnight Studio application shell.
+ * Keeps Sidebar and TopNavbar mounted across route changes, manages
+ * responsive drawer state, and passes workspace search context to outlets.
  */
 export default function DashboardLayout() {
   const location = useLocation();
   const mainRef = useRef(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Close mobile drawer and reset main scroll container on route navigation
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setSearchQuery('');
     if (mainRef.current) {
       mainRef.current.scrollTop = 0;
     }
@@ -37,7 +38,7 @@ export default function DashboardLayout() {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--dn-bg-canvas)] font-sans text-[var(--dn-text-primary)]">
-      {/* ── Mobile Sidebar Overlay ── */}
+      {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div
           aria-hidden="true"
@@ -46,7 +47,7 @@ export default function DashboardLayout() {
         />
       )}
 
-      {/* ── Persistent Sidebar ── */}
+      {/* Persistent Sidebar */}
       <Sidebar
         isCollapsed={isSidebarCollapsed}
         onToggle={() => setIsSidebarCollapsed((v) => !v)}
@@ -54,18 +55,22 @@ export default function DashboardLayout() {
         onMobileClose={() => setIsMobileMenuOpen(false)}
       />
 
-      {/* ── Main Content Column ── */}
+      {/* Main Content Column */}
       <div
-        className={`flex flex-1 flex-col w-full md:w-auto transition-[margin-left] duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)] ${
-          isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
+        className={`flex w-full flex-1 flex-col transition-[margin-left] duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)] md:w-auto ${
+          isSidebarCollapsed ? 'md:ml-[68px]' : 'md:ml-[232px]'
         }`}
       >
-        <TopNavbar onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
+        <TopNavbar
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
 
         <main ref={mainRef} className="relative flex-1 overflow-y-auto overflow-x-hidden">
           <div className="flex min-h-full flex-col">
             <PageTransition routeKey={location.pathname} className="flex-1">
-              <Outlet />
+              <Outlet context={{ searchQuery, setSearchQuery }} />
             </PageTransition>
             <DashboardFooter />
           </div>

@@ -1,18 +1,18 @@
 const TONE_COLORS = {
   auto: {
-    cover: 'var(--dn-text-primary, #101413)',
-    lines: 'var(--dn-brand-primary, #46685B)',
-    pen: 'var(--dn-accent-champagne, #C5A477)',
+    cover: 'var(--dn-text-primary, #F5F6FA)',
+    lines: 'var(--dn-brand-primary, #8B5CF6)',
+    pen: 'var(--dn-accent-highlight, #B9A4FF)',
   },
   light: {
-    cover: '#101413',
-    lines: '#46685B',
-    pen: '#C5A477',
+    cover: '#171823',
+    lines: '#6741D9',
+    pen: '#8B5CF6',
   },
   dark: {
-    cover: '#F8F7F4',
-    lines: '#6D9787',
-    pen: '#C5A477',
+    cover: '#F5F6FA',
+    lines: '#8B5CF6',
+    pen: '#B9A4FF',
   },
 };
 
@@ -138,7 +138,7 @@ export default function DevNoteMark({
         {!isCompact && (
           <path
             d="M33.3 43.2L35.8 40.7"
-            stroke={isMono ? 'currentColor' : tone === 'dark' ? '#101413' : '#F8F7F4'}
+            stroke={isMono ? 'currentColor' : tone === 'light' ? '#F5F6FA' : '#08090D'}
             strokeWidth="1.2"
             strokeLinecap="round"
           />
