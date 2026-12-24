@@ -88,7 +88,10 @@ export default function StatsStrip({ projects = [], tasks = [] }) {
 
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-[var(--dn-text-primary)]">
-                <CountUp to={item.value} duration={0.55} trigger="load" />
+                <span className="sr-only">{item.value}</span>
+                <span aria-hidden="true">
+                  <CountUp to={item.value} duration={0.55} trigger="load" />
+                </span>
               </span>
               <span className="truncate text-[11px] text-[var(--dn-text-muted)]">
                 {item.sub}

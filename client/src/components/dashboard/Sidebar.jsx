@@ -1,7 +1,9 @@
 import { NavLink, Link } from 'react-router-dom';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { SIDEBAR_NAV } from '../../constants/dashboardData';
 import { DevNoteLogo } from '../brand';
+import { DN_EASE, DN_SPRING, DN_SPRING_SNAPPY } from '../motion';
 
 export default function Sidebar({
   isCollapsed,
@@ -12,17 +14,17 @@ export default function Sidebar({
   const workspaceLinks = SIDEBAR_NAV.filter((item) => item.id !== 'settings');
   const systemLinks = SIDEBAR_NAV.filter((item) => item.id === 'settings');
 
-  const renderNavItem = (item) => {
+  const renderNavItem = (item, collapsedView, scope) => {
     const Icon = item.icon;
     return (
       <NavLink
         key={item.id}
         to={item.path}
         onClick={onMobileClose}
-        title={isCollapsed ? item.label : undefined}
+        title={collapsedView ? item.label : undefined}
         className={({ isActive }) =>
-          `dn-nav-item group relative flex h-9 items-center rounded-[var(--dn-radius-md)] px-2.5 text-[13px] transition-colors duration-[var(--dn-motion-fast)] ease-[var(--dn-spring-snappy)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
-            isCollapsed ? 'justify-center' : 'justify-start gap-2.5'
+          `dn-nav-item group relative flex h-9 items-center rounded-[var(--dn-radius-md)] px-2.5 text-[13px] transition-colors duration-[var(--dn-motion-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+            collapsedView ? 'justify-center' : 'justify-start gap-2.5'
           } ${
             isActive
               ? 'bg-[var(--dn-brand-primary-subtle)] font-semibold text-[var(--dn-text-primary)]'
@@ -33,9 +35,11 @@ export default function Sidebar({
         {({ isActive }) => (
           <>
             {isActive && (
-              <span
+              <motion.span
+                layoutId={`sidebar-active-indicator-${scope}`}
+                transition={DN_SPRING_SNAPPY}
                 aria-hidden="true"
-                className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[var(--dn-brand-primary)]"
+                className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--dn-brand-primary)]"
               />
             )}
             <Icon
@@ -47,98 +51,141 @@ export default function Sidebar({
               strokeWidth={isActive ? 2.1 : 1.8}
               aria-hidden="true"
             />
-            {!isCollapsed && <span className="truncate">{item.label}</span>}
+            <AnimatePresence initial={false} mode="popLayout">
+              {!collapsedView && (
+                <motion.span
+                  key={`${item.id}-label`}
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -4 }}
+                  transition={{ duration: 0.16, ease: DN_EASE }}
+                  className="truncate"
+                >
+                  {item.label}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </>
         )}
       </NavLink>
     );
   };
 
-  return (
-    <aside
-      aria-label="Primary workspace navigation"
-      className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] transition-[width,transform] duration-[var(--dn-motion-standard)] ease-[var(--dn-spring-snappy)] ${
-        isCollapsed ? 'w-[68px]' : 'w-[232px]'
-      } ${
-        isMobileMenuOpen
-          ? 'translate-x-0 shadow-[var(--dn-shadow-md)]'
-          : '-translate-x-full md:translate-x-0'
-      }`}
-    >
-      {/* Brand Header */}
-      <div
-        className={`flex h-14 items-center border-b border-[var(--dn-border-subtle)] ${
-          isCollapsed ? 'justify-center px-2.5' : 'justify-between px-4'
-        }`}
-      >
-        <Link
-          to="/dashboard"
-          onClick={onMobileClose}
-          className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-          aria-label="DevNote dashboard"
-        >
-          <DevNoteLogo
-            size="sm"
-            markSize={24}
-            showWordmark={!isCollapsed}
-            animated={false}
-          />
-        </Link>
-
-        {isMobileMenuOpen && (
-          <button
-            type="button"
-            onClick={onMobileClose}
-            aria-label="Close navigation menu"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {/* Grouped Navigation */}
-      <nav className="flex flex-1 flex-col justify-between overflow-y-auto px-2.5 py-4" aria-label="Workspace modules">
-        <div className="space-y-5">
-          <div>
-            {!isCollapsed && (
-              <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
-                Workspace
-              </p>
-            )}
-            <div className="flex flex-col gap-0.5">{workspaceLinks.map(renderNavItem)}</div>
-          </div>
-
-          <div className="border-t border-[var(--dn-border-subtle)] pt-4">
-            {!isCollapsed && (
-              <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
-                System
-              </p>
-            )}
-            <div className="flex flex-col gap-0.5">{systemLinks.map(renderNavItem)}</div>
+  const renderNavSections = (collapsedView, scope) => (
+    <nav className="flex flex-1 flex-col justify-between overflow-y-auto px-2.5 py-4" aria-label="Workspace modules">
+      <div className="space-y-5">
+        <div>
+          {!collapsedView && (
+            <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+              Workspace
+            </p>
+          )}
+          <div className="flex flex-col gap-0.5">
+            {workspaceLinks.map((item) => renderNavItem(item, collapsedView, scope))}
           </div>
         </div>
-      </nav>
 
-      {/* Collapse Toggle (Desktop Only) */}
-      <div className="hidden border-t border-[var(--dn-border-subtle)] p-2.5 md:block">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={!isCollapsed}
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="flex h-8 w-full items-center justify-center gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2.5 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-        >
-          {isCollapsed ? (
-            <ChevronRight size={14} aria-hidden="true" />
-          ) : (
-            <>
-              <ChevronLeft size={14} aria-hidden="true" />
-              <span>Collapse rail</span>
-            </>
+        <div className="border-t border-[var(--dn-border-subtle)] pt-4">
+          {!collapsedView && (
+            <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+              System
+            </p>
           )}
-        </button>
+          <div className="flex flex-col gap-0.5">
+            {systemLinks.map((item) => renderNavItem(item, collapsedView, scope))}
+          </div>
+        </div>
       </div>
-    </aside>
+    </nav>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      {/* Desktop Sticky Spring Sidebar */}
+      <motion.aside
+        aria-label="Primary workspace navigation"
+        initial={false}
+        animate={{ width: isCollapsed ? 68 : 232 }}
+        transition={DN_SPRING}
+        className="hidden md:sticky md:top-0 md:flex md:h-screen md:shrink-0 md:flex-col border-r border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] overflow-hidden"
+      >
+        <div
+          className={`flex h-14 shrink-0 items-center border-b border-[var(--dn-border-subtle)] ${
+            isCollapsed ? 'justify-center px-2.5' : 'justify-between px-4'
+          }`}
+        >
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            aria-label="DevNote dashboard"
+          >
+            <DevNoteLogo
+              size="sm"
+              markSize={24}
+              showWordmark={!isCollapsed}
+              animated={false}
+            />
+          </Link>
+        </div>
+
+        {renderNavSections(isCollapsed, 'desktop')}
+
+        <div className="shrink-0 border-t border-[var(--dn-border-subtle)] p-2.5">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex h-8 w-full items-center justify-center gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2.5 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+          >
+            {isCollapsed ? (
+              <ChevronRight size={14} aria-hidden="true" />
+            ) : (
+              <>
+                <ChevronLeft size={14} aria-hidden="true" />
+                <span>Collapse rail</span>
+              </>
+            )}
+          </button>
+        </div>
+      </motion.aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      <AnimatePresence>
+        {isMobileMenuOpen && (
+          <motion.aside
+            key="mobile-nav-drawer"
+            aria-label="Mobile workspace navigation"
+            initial={{ x: '-100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={DN_SPRING}
+            className="fixed inset-y-0 left-0 z-50 flex w-[248px] flex-col border-r border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-md)] md:hidden"
+          >
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--dn-border-subtle)] px-4">
+              <Link
+                to="/dashboard"
+                onClick={onMobileClose}
+                className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                aria-label="DevNote dashboard"
+              >
+                <DevNoteLogo size="sm" markSize={24} showWordmark animated={false} />
+              </Link>
+
+              <button
+                type="button"
+                onClick={onMobileClose}
+                aria-label="Close navigation menu"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            {renderNavSections(false, 'mobile')}
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

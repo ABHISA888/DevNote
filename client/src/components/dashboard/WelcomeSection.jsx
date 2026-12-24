@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useAuth } from '../../context/AuthContext';
 import { BlurText, Magnet } from '../reactbits';
 import { Button } from '../ui';
 import { Github } from '../common/BrandIcons';
+import { DN_EASE } from '../motion';
 
 function getGreetingPrefix() {
   const hour = new Date().getHours();
@@ -17,6 +19,7 @@ export default function WelcomeSection({
   openTaskCount = 0,
   onNewProject,
   onImportGithub,
+  animateActions = true,
 }) {
   const { user } = useAuth();
   const firstName = user?.name?.trim()?.split(' ')[0] || 'Developer';
@@ -40,7 +43,7 @@ export default function WelcomeSection({
           text={greeting}
           animateBy="words"
           direction="bottom"
-          delay={40}
+          delay={38}
           stepDuration={0.22}
           blur={4}
           distance={8}
@@ -49,7 +52,12 @@ export default function WelcomeSection({
         <p className="mt-1.5 text-sm text-[var(--dn-text-secondary)]">{summary}</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <motion.div
+        initial={animateActions ? { opacity: 0, y: 8 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.26, delay: 0.1, ease: DN_EASE }}
+        className="flex flex-wrap items-center gap-2.5"
+      >
         <Magnet padding={42} magnetStrength={4} maxOffset={3}>
           <Button
             variant="primary"
@@ -69,7 +77,7 @@ export default function WelcomeSection({
         >
           Import GitHub
         </Button>
-      </div>
+      </motion.div>
     </div>
   );
 }

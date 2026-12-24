@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { X, Pencil, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService } from '../../services/api/projectService';
 import { taskService } from '../../services/api/taskService';
 import GitHubAssigneeSearch from './GitHubAssigneeSearch';
+import { modalBackdropVariants, modalPanelVariants } from '../motion';
 
 /**
  * 🎓 TEACHING MOMENT: CreateTaskModal with Multi-Assignee GitHub Integration
@@ -26,17 +28,30 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
   const [description, setDescription] = useState('');
   const [assignees, setAssignees] = useState([]);
   const [loading, setLoading] = useState(false);
+  const previousFocusRef = useRef(null);
 
-  // Close on ESC key press
+  // Close on ESC key press (guarded while submitting) and restore trigger focus
+  useEffect(() => {
+    if (isOpen) {
+      previousFocusRef.current = document.activeElement;
+    } else if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      requestAnimationFrame(() => {
+        if (document.contains(target)) target.focus();
+      });
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !loading) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, loading, onClose]);
 
   const fetchProjects = useCallback(async () => {
     try {
@@ -123,14 +138,13 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
     );
   };
 
-  if (!isOpen) return null;
-
   const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget && !loading) onClose();
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
 
     if (!title.trim()) {
       toast.error('Please provide a task name.');
@@ -158,8 +172,6 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
           profile: pr,
         };
       });
-
-      const first = formattedAssignees[0];
 
       const payload = {
         title: title.trim(),
@@ -191,34 +203,49 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={taskToEdit ? 'Edit Task' : 'Create New Task'}
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-    >
-      <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl shadow-slate-900/20 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">
-              {taskToEdit ? 'Edit Task' : 'Create New Task'}
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-primary-500">
-              {taskToEdit ? 'Update task details and assignees in MongoDB' : 'Add a new task to one of your projects'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="create-task-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            aria-label={taskToEdit ? 'Edit Task' : 'Create New Task'}
+            onClick={handleBackdropClick}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
           >
-            <X size={18} />
-          </button>
-        </div>
+            <motion.div
+              key="create-task-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-800">
+                    {taskToEdit ? 'Edit Task' : 'Create New Task'}
+                  </h2>
+                  <p className="mt-0.5 text-xs font-medium text-primary-500">
+                    {taskToEdit ? 'Update task details and assignees in MongoDB' : 'Add a new task to one of your projects'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => !loading && onClose()}
+                  aria-label="Close modal"
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+                >
+                  <X size={18} />
+                </button>
+              </div>
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="max-h-[72vh] overflow-y-auto px-6 py-5 space-y-4">
@@ -354,25 +381,29 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
             />
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-primary-600 px-6 py-2 text-sm font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50"
-            >
-              {loading ? 'Saving...' : taskToEdit ? 'Save Changes' : 'Create Task'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+            {/* Footer Actions */}
+            <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => !loading && onClose()}
+                className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="rounded-lg bg-primary-600 px-6 py-2 text-sm font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50"
+              >
+                {loading ? 'Saving...' : taskToEdit ? 'Save Changes' : 'Create Task'}
+              </button>
+            </div>
+          </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

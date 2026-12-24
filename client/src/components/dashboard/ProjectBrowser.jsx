@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   ArrowUpRight,
   LayoutGrid,
@@ -10,6 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import EmptyState from '../common/EmptyState';
+import { DN_EASE, listItemVariants } from '../motion';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -17,6 +18,8 @@ const FILTERS = [
   { id: 'pinned', label: 'Pinned' },
   { id: 'completed', label: 'Completed' },
 ];
+
+const MAX_ANIMATED_ITEMS = 40;
 
 function getStatusDotClass(status) {
   switch (status) {
@@ -35,8 +38,9 @@ function getStatusDotClass(status) {
 export default function ProjectBrowser({
   projects = [],
   tasks = [],
-  globalSearchQuery = '',
   onNewProject,
+  onTogglePin,
+  onToggleFavorite,
 }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('all');
@@ -44,7 +48,7 @@ export default function ProjectBrowser({
   const [viewMode, setViewMode] = useState('grid');
   const [localQuery, setLocalQuery] = useState('');
 
-  const effectiveQuery = (globalSearchQuery || localQuery).trim().toLowerCase();
+  const effectiveQuery = localQuery.trim().toLowerCase();
 
   const taskCountByProject = useMemo(() => {
     const map = {};
@@ -90,6 +94,9 @@ export default function ProjectBrowser({
     });
   }, [projects, filter, sortBy, effectiveQuery]);
 
+  // Avoid expensive per-node layout calculation on very large project collections
+  const shouldAnimateLayout = filteredProjects.length <= MAX_ANIMATED_ITEMS;
+
   return (
     <section
       aria-labelledby="project-browser-heading"
@@ -110,7 +117,6 @@ export default function ProjectBrowser({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Local Search */}
           <div className="relative flex-1 sm:w-44 sm:flex-initial">
             <Search
               size={13}
@@ -127,7 +133,6 @@ export default function ProjectBrowser({
             />
           </div>
 
-          {/* Sort Select */}
           <select
             aria-label="Sort workspaces"
             value={sortBy}
@@ -139,7 +144,6 @@ export default function ProjectBrowser({
             <option value="deadline">Sort: Deadline</option>
           </select>
 
-          {/* Grid / List View Switcher */}
           <div
             role="group"
             aria-label="Workspace view mode"
@@ -175,7 +179,7 @@ export default function ProjectBrowser({
         </div>
       </div>
 
-      {/* Filter Pills Row */}
+      {/* Filter Pills */}
       <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
         {FILTERS.map((f) => {
           const isSelected = filter === f.id;
@@ -197,7 +201,7 @@ export default function ProjectBrowser({
         })}
       </div>
 
-      {/* Results Area */}
+      {/* Browser Content */}
       <div className="mt-4">
         {projects.length === 0 ? (
           <EmptyState
@@ -235,168 +239,242 @@ export default function ProjectBrowser({
         ) : (
           <MotionConfig reducedMotion="user">
             {viewMode === 'grid' ? (
-              <motion.div layout className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                {filteredProjects.map((project) => {
-                  const pid = project._id || project.id;
-                  const stack = Array.isArray(project.techStack) ? project.techStack : [];
-                  const taskCount = taskCountByProject[pid] || 0;
-                  const updatedStr = new Date(
-                    project.updatedAt || project.createdAt
-                  ).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+              <motion.div
+                layout={shouldAnimateLayout}
+                className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
+              >
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {filteredProjects.map((project) => {
+                    const pid = project._id || project.id;
+                    const stack = Array.isArray(project.techStack) ? project.techStack : [];
+                    const taskCount = taskCountByProject[pid] || 0;
+                    const updatedStr = new Date(
+                      project.updatedAt || project.createdAt
+                    ).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-                  return (
-                    <motion.button
-                      key={pid}
-                      layout
-                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      type="button"
-                      onClick={() => pid && navigate(`/project/${pid}`)}
-                      className="dn-card-lift group flex flex-col justify-between rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4 text-left transition-colors hover:border-[var(--dn-border-default)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--dn-text-secondary)]">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(
-                                project.status
-                              )}`}
-                              aria-hidden="true"
-                            />
-                            {project.status || 'Todo'}
-                          </span>
+                    return (
+                      <motion.div
+                        key={pid}
+                        layout={shouldAnimateLayout}
+                        variants={listItemVariants}
+                        initial={shouldAnimateLayout ? 'initial' : false}
+                        animate="animate"
+                        exit={shouldAnimateLayout ? 'exit' : undefined}
+                        transition={{ duration: 0.2, ease: DN_EASE }}
+                        className="group flex flex-col justify-between rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4 transition-colors duration-[var(--dn-motion-fast)] hover:border-[var(--dn-border-default)]"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--dn-text-secondary)]">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${getStatusDotClass(
+                                  project.status
+                                )}`}
+                                aria-hidden="true"
+                              />
+                              {project.status || 'Todo'}
+                            </span>
 
-                          <div className="flex items-center gap-1.5">
-                            {project.isPinned && (
-                              <Pin
-                                size={12}
-                                className="text-[var(--dn-brand-primary-text)]"
-                                aria-label="Pinned"
-                              />
-                            )}
-                            {project.isFavorite && (
-                              <Star
-                                size={12}
-                                className="fill-current text-[var(--dn-brand-primary-text)]"
-                                aria-label="Favorite"
-                              />
-                            )}
-                            <ArrowUpRight
-                              size={13}
-                              aria-hidden="true"
-                              className="text-[var(--dn-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--dn-text-primary)]"
-                            />
+                            <div className="flex items-center gap-1">
+                              {onTogglePin && (
+                                <button
+                                  type="button"
+                                  onClick={() => onTogglePin(pid)}
+                                  aria-pressed={Boolean(project.isPinned)}
+                                  aria-label={project.isPinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+                                  title={project.isPinned ? 'Unpin project' : 'Pin project'}
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                                    project.isPinned
+                                      ? 'bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                                      : 'text-[var(--dn-text-muted)] hover:bg-[var(--dn-bg-surface)] hover:text-[var(--dn-text-primary)]'
+                                  }`}
+                                >
+                                  <Pin size={12} aria-hidden="true" />
+                                </button>
+                              )}
+                              {onToggleFavorite && (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleFavorite(pid)}
+                                  aria-pressed={Boolean(project.isFavorite)}
+                                  aria-label={
+                                    project.isFavorite
+                                      ? `Remove ${project.name} from favorites`
+                                      : `Favorite ${project.name}`
+                                  }
+                                  title={project.isFavorite ? 'Remove favorite' : 'Favorite project'}
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                                    project.isFavorite
+                                      ? 'bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                                      : 'text-[var(--dn-text-muted)] hover:bg-[var(--dn-bg-surface)] hover:text-[var(--dn-text-primary)]'
+                                  }`}
+                                >
+                                  <Star
+                                    size={12}
+                                    className={project.isFavorite ? 'fill-current' : ''}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              )}
+                            </div>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => pid && navigate(`/project/${pid}`)}
+                            className="mt-2.5 block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] rounded-[var(--dn-radius-sm)]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="truncate text-sm font-semibold text-[var(--dn-text-primary)] transition-colors group-hover:text-[var(--dn-brand-primary-text)]">
+                                {project.name}
+                              </h3>
+                              <ArrowUpRight
+                                size={13}
+                                aria-hidden="true"
+                                className="shrink-0 text-[var(--dn-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--dn-text-primary)]"
+                              />
+                            </div>
+                            <p className="mt-1 line-clamp-1 text-xs text-[var(--dn-text-secondary)]">
+                              {project.description?.trim() || 'No description'}
+                            </p>
+                          </button>
                         </div>
 
-                        <h3 className="mt-2.5 truncate text-sm font-semibold text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
-                          {project.name}
-                        </h3>
-                        <p className="mt-1 line-clamp-1 text-xs text-[var(--dn-text-secondary)]">
-                          {project.description?.trim() || 'No description'}
-                        </p>
-                      </div>
+                        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--dn-border-subtle)] pt-2.5">
+                          <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                            {stack.slice(0, 2).map((tech) => (
+                              <span
+                                key={tech}
+                                className="truncate rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-secondary)]"
+                              >
+                                {tech}
+                              </span>
+                            ))}
+                          </div>
 
-                      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--dn-border-subtle)] pt-2.5">
-                        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                          <span className="shrink-0 font-mono text-[10px] text-[var(--dn-text-muted)]">
+                            {taskCount > 0 ? `${taskCount} tasks · ` : ''}
+                            {updatedStr}
+                          </span>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              </motion.div>
+            ) : (
+              <motion.div
+                layout={shouldAnimateLayout}
+                className="overflow-hidden rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] divide-y divide-[var(--dn-border-subtle)]"
+              >
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {filteredProjects.map((project) => {
+                    const pid = project._id || project.id;
+                    const stack = Array.isArray(project.techStack) ? project.techStack : [];
+                    const taskCount = taskCountByProject[pid] || 0;
+                    const updatedStr = new Date(
+                      project.updatedAt || project.createdAt
+                    ).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+                    return (
+                      <motion.div
+                        key={pid}
+                        layout={shouldAnimateLayout}
+                        variants={listItemVariants}
+                        initial={shouldAnimateLayout ? 'initial' : false}
+                        animate="animate"
+                        exit={shouldAnimateLayout ? 'exit' : undefined}
+                        transition={{ duration: 0.2, ease: DN_EASE }}
+                        className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--dn-bg-subtle)]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => pid && navigate(`/project/${pid}`)}
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] rounded-[var(--dn-radius-sm)]"
+                        >
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${getStatusDotClass(
+                              project.status
+                            )}`}
+                            title={project.status || 'Todo'}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
+                              {project.name}
+                            </div>
+                            <p className="truncate text-xs text-[var(--dn-text-muted)]">
+                              {project.description?.trim() || project.status || 'Workspace'}
+                            </p>
+                          </div>
+                        </button>
+
+                        <div className="hidden items-center gap-1.5 sm:flex">
                           {stack.slice(0, 2).map((tech) => (
                             <span
                               key={tech}
-                              className="truncate rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-secondary)]"
+                              className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-secondary)]"
                             >
                               {tech}
                             </span>
                           ))}
                         </div>
 
-                        <span className="shrink-0 font-mono text-[10px] text-[var(--dn-text-muted)]">
-                          {taskCount > 0 ? `${taskCount} tasks · ` : ''}
-                          {updatedStr}
-                        </span>
-                      </div>
-                    </motion.button>
-                  );
-                })}
-              </motion.div>
-            ) : (
-              <motion.div
-                layout
-                className="overflow-hidden rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] divide-y divide-[var(--dn-border-subtle)]"
-              >
-                {filteredProjects.map((project) => {
-                  const pid = project._id || project.id;
-                  const stack = Array.isArray(project.techStack) ? project.techStack : [];
-                  const taskCount = taskCountByProject[pid] || 0;
-                  const updatedStr = new Date(
-                    project.updatedAt || project.createdAt
-                  ).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-                  return (
-                    <motion.button
-                      key={pid}
-                      layout
-                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                      type="button"
-                      onClick={() => pid && navigate(`/project/${pid}`)}
-                      className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--dn-bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dn-border-focus)]"
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${getStatusDotClass(
-                            project.status
-                          )}`}
-                          title={project.status || 'Todo'}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
-                              {project.name}
-                            </span>
-                            {project.isPinned && (
-                              <Pin
-                                size={11}
-                                className="shrink-0 text-[var(--dn-brand-primary-text)]"
-                                aria-label="Pinned"
-                              />
-                            )}
-                            {project.isFavorite && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {onTogglePin && (
+                            <button
+                              type="button"
+                              onClick={() => onTogglePin(pid)}
+                              aria-pressed={Boolean(project.isPinned)}
+                              aria-label={project.isPinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                                project.isPinned
+                                  ? 'text-[var(--dn-brand-primary-text)]'
+                                  : 'text-[var(--dn-text-muted)] hover:text-[var(--dn-text-primary)]'
+                              }`}
+                            >
+                              <Pin size={12} aria-hidden="true" />
+                            </button>
+                          )}
+                          {onToggleFavorite && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleFavorite(pid)}
+                              aria-pressed={Boolean(project.isFavorite)}
+                              aria-label={
+                                project.isFavorite
+                                  ? `Remove ${project.name} from favorites`
+                                  : `Favorite ${project.name}`
+                              }
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                                project.isFavorite
+                                  ? 'text-[var(--dn-brand-primary-text)]'
+                                  : 'text-[var(--dn-text-muted)] hover:text-[var(--dn-text-primary)]'
+                              }`}
+                            >
                               <Star
-                                size={11}
-                                className="shrink-0 fill-current text-[var(--dn-brand-primary-text)]"
-                                aria-label="Favorite"
+                                size={12}
+                                className={project.isFavorite ? 'fill-current' : ''}
+                                aria-hidden="true"
                               />
-                            )}
-                          </div>
-                          <p className="truncate text-xs text-[var(--dn-text-muted)]">
-                            {project.description?.trim() || project.status || 'Workspace'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="hidden items-center gap-1.5 sm:flex">
-                        {stack.slice(0, 2).map((tech) => (
-                          <span
-                            key={tech}
-                            className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-secondary)]"
-                          >
-                            {tech}
+                            </button>
+                          )}
+                          <span className="ml-1 font-mono text-[11px] text-[var(--dn-text-muted)]">
+                            {taskCount > 0 ? `${taskCount}t · ` : ''}
+                            {updatedStr}
                           </span>
-                        ))}
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <span className="font-mono text-[11px] text-[var(--dn-text-muted)]">
-                          {taskCount > 0 ? `${taskCount}t · ` : ''}
-                          {updatedStr}
-                        </span>
-                        <ArrowUpRight
-                          size={14}
-                          aria-hidden="true"
-                          className="text-[var(--dn-text-muted)] group-hover:text-[var(--dn-text-primary)]"
-                        />
-                      </div>
-                    </motion.button>
-                  );
-                })}
+                          <button
+                            type="button"
+                            onClick={() => pid && navigate(`/project/${pid}`)}
+                            aria-label={`Open ${project.name}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] text-[var(--dn-text-muted)] hover:text-[var(--dn-text-primary)]"
+                          >
+                            <ArrowUpRight size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </motion.div>
             )}
           </MotionConfig>

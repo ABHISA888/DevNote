@@ -1,19 +1,28 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, CalendarClock, CheckCircle2, FolderPlus, Pencil, Pin } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  FolderPlus,
+  Pencil,
+  Pin,
+} from 'lucide-react';
+import { DN_EASE, listItemVariants } from '../motion';
 
 export default function FocusRailPanel({ projects = [], tasks = [] }) {
   const navigate = useNavigate();
+  const [activityExpanded, setActivityExpanded] = useState(false);
 
-  // Upcoming deadlines (non-completed projects with a deadline)
   const upcomingDeadlines = projects
     .filter((p) => p.deadline && p.status !== 'Completed')
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
     .slice(0, 3);
 
-  // Pinned / favorite workspaces
   const pinnedList = projects.filter((p) => p.isPinned || p.isFavorite).slice(0, 4);
 
-  // Real activity derived strictly from existing projects and tasks
   const activityEvents = [];
   projects.forEach((p) => {
     const pid = p._id || p.id;
@@ -53,9 +62,9 @@ export default function FocusRailPanel({ projects = [], tasks = [] }) {
     });
   });
 
-  const recentEvents = activityEvents
-    .sort((a, b) => b.date - a.date)
-    .slice(0, 4);
+  const sortedEvents = activityEvents.sort((a, b) => b.date - a.date);
+  const visibleEvents = activityExpanded ? sortedEvents.slice(0, 6) : sortedEvents.slice(0, 3);
+  const hasExpandableActivity = sortedEvents.length > 3;
 
   const formatDeadlineBadge = (deadline) => {
     const diffDays = Math.ceil((new Date(deadline) - new Date()) / (1000 * 60 * 60 * 24));
@@ -96,25 +105,32 @@ export default function FocusRailPanel({ projects = [], tasks = [] }) {
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {upcomingDeadlines.map((p) => {
-              const pid = p._id || p.id;
-              const badge = formatDeadlineBadge(p.deadline);
-              return (
-                <button
-                  key={pid}
-                  type="button"
-                  onClick={() => pid && navigate(`/project/${pid}`)}
-                  className="group flex w-full items-center justify-between gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-left transition-colors hover:border-[var(--dn-border-default)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-                >
-                  <span className="truncate text-xs font-medium text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
-                    {p.name}
-                  </span>
-                  <span className={`shrink-0 font-mono text-[11px] font-medium ${badge.cls}`}>
-                    {badge.label}
-                  </span>
-                </button>
-              );
-            })}
+            <AnimatePresence initial={false}>
+              {upcomingDeadlines.map((p) => {
+                const pid = p._id || p.id;
+                const badge = formatDeadlineBadge(p.deadline);
+                return (
+                  <motion.button
+                    key={pid}
+                    variants={listItemVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    layout
+                    type="button"
+                    onClick={() => pid && navigate(`/project/${pid}`)}
+                    className="group flex w-full items-center justify-between gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-left transition-colors hover:border-[var(--dn-border-default)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                  >
+                    <span className="truncate text-xs font-medium text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
+                      {p.name}
+                    </span>
+                    <span className={`shrink-0 font-mono text-[11px] font-medium ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </section>
@@ -140,88 +156,121 @@ export default function FocusRailPanel({ projects = [], tasks = [] }) {
           </p>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {pinnedList.map((project) => {
-              const pid = project._id || project.id;
-              return (
-                <button
-                  key={pid}
-                  type="button"
-                  onClick={() => pid && navigate(`/project/${pid}`)}
-                  className="group flex w-full items-center justify-between gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-left transition-colors hover:border-[var(--dn-border-default)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
-                      {project.name}
+            <AnimatePresence initial={false}>
+              {pinnedList.map((project) => {
+                const pid = project._id || project.id;
+                return (
+                  <motion.button
+                    key={pid}
+                    variants={listItemVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    layout
+                    type="button"
+                    onClick={() => pid && navigate(`/project/${pid}`)}
+                    className="group flex w-full items-center justify-between gap-2 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-left transition-colors hover:border-[var(--dn-border-default)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium text-[var(--dn-text-primary)] group-hover:text-[var(--dn-brand-primary-text)]">
+                        {project.name}
+                      </div>
+                      <div className="truncate font-mono text-[10px] text-[var(--dn-text-muted)]">
+                        {project.status || 'Todo'}
+                      </div>
                     </div>
-                    <div className="truncate font-mono text-[10px] text-[var(--dn-text-muted)]">
-                      {project.status || 'Todo'}
-                    </div>
-                  </div>
-                  <ArrowUpRight
-                    size={13}
-                    aria-hidden="true"
-                    className="shrink-0 text-[var(--dn-text-muted)] group-hover:text-[var(--dn-text-primary)]"
-                  />
-                </button>
-              );
-            })}
+                    <ArrowUpRight
+                      size={13}
+                      aria-hidden="true"
+                      className="shrink-0 text-[var(--dn-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--dn-text-primary)]"
+                    />
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </section>
 
       {/* Real Recent Activity (rendered only when real events exist) */}
-      {recentEvents.length > 0 && (
+      {sortedEvents.length > 0 && (
         <section
           aria-labelledby="rail-activity-heading"
           className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-4 shadow-[var(--dn-shadow-xs)]"
         >
-          <div className="mb-3 px-1">
+          <div className="mb-3 flex items-center justify-between px-1">
             <h2
               id="rail-activity-heading"
               className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]"
             >
               Recent Activity
             </h2>
+            {hasExpandableActivity && (
+              <button
+                type="button"
+                aria-expanded={activityExpanded}
+                onClick={() => setActivityExpanded((v) => !v)}
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--dn-brand-primary-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              >
+                <span>{activityExpanded ? 'Show less' : `More (${sortedEvents.length})`}</span>
+                <ChevronDown
+                  size={12}
+                  aria-hidden="true"
+                  className={`transition-transform duration-[var(--dn-motion-fast)] ${
+                    activityExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col divide-y divide-[var(--dn-border-subtle)]">
-            {recentEvents.map((event) => {
-              const Icon = event.icon;
-              const formattedDate = event.date.toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-              });
-              const rowContent = (
-                <div className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-1">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)]">
-                    <Icon size={12} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-[var(--dn-text-primary)]">
-                      {event.title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-[var(--dn-text-muted)]">
-                      {formattedDate} &middot; {event.type}
-                    </p>
+            <AnimatePresence initial={false}>
+              {visibleEvents.map((event) => {
+                const Icon = event.icon;
+                const formattedDate = event.date.toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                });
+                const rowContent = (
+                  <div className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-1">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)]">
+                      <Icon size={12} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-[var(--dn-text-primary)]">
+                        {event.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-[var(--dn-text-muted)]">
+                        {formattedDate} &middot; {event.type}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
-
-              if (event.projectId) {
-                return (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => navigate(`/project/${event.projectId}`)}
-                    className="w-full text-left transition-colors hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-                  >
-                    {rowContent}
-                  </button>
                 );
-              }
 
-              return <div key={event.id}>{rowContent}</div>;
-            })}
+                return (
+                  <motion.div
+                    key={event.id}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18, ease: DN_EASE }}
+                  >
+                    {event.projectId ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/project/${event.projectId}`)}
+                        className="w-full text-left transition-colors hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                      >
+                        {rowContent}
+                      </button>
+                    ) : (
+                      rowContent
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
         </section>
       )}

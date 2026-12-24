@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { ArrowUpRight, Calendar, FolderGit2, Pin, Plus, Star } from 'lucide-react';
 import { SpotlightCard } from '../reactbits';
 import { Button } from '../ui';
 import { Github } from '../common/BrandIcons';
+import { DN_EASE } from '../motion';
 
 function getStatusBadgeClass(status) {
   switch (status) {
@@ -222,6 +224,7 @@ export default function ContinueWorking({
             size="md"
             rightIcon={<ArrowUpRight size={15} aria-hidden="true" />}
             onClick={() => projectId && navigate(`/project/${projectId}`)}
+            className="active:scale-[0.98]"
           >
             Open Workspace
           </Button>
@@ -241,9 +244,11 @@ export default function ContinueWorking({
             <span className="font-semibold text-[var(--dn-text-primary)]">{progressPercent}%</span>
           </div>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--dn-bg-muted)]">
-            <div
-              className="h-full rounded-full bg-[var(--dn-brand-primary)] transition-[width] duration-[var(--dn-motion-slow)] ease-[var(--dn-spring-snappy)]"
-              style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+            <motion.div
+              className="h-full rounded-full bg-[var(--dn-brand-primary)]"
+              initial={false}
+              animate={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+              transition={{ duration: 0.4, ease: DN_EASE }}
             />
           </div>
         </div>

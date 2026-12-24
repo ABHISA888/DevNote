@@ -26,12 +26,14 @@ export default function Dialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    dialog.setAttribute('closedby', dismissible ? 'any' : 'closerequest');
+
     if (open && !dialog.open) {
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, dismissible]);
 
   const handleClose = () => {
     if (dialogRef.current) {
@@ -75,7 +77,6 @@ export default function Dialog({
   return (
     <dialog
       ref={dialogRef}
-      closedby={dismissible ? 'any' : 'closerequest'}
       aria-labelledby={title ? titleId : undefined}
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}

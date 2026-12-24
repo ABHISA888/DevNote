@@ -1,11 +1,22 @@
+import { motion, MotionConfig } from 'motion/react';
+import { pageVariants } from './choreography';
+
 /**
- * PageTransition — Lightweight route-change wrapper (~240ms opacity + 8px transform)
- * scoped to the outlet container so persistent Sidebar & TopNavbar stay mounted.
+ * PageTransition — Immediate compositor-only route entry transition (~220ms)
+ * using Motion so navigation never blocks rendering or API requests.
  */
 export default function PageTransition({ routeKey, className = '', children }) {
   return (
-    <div key={routeKey} className={`dn-page-enter ${className}`.trim()}>
-      {children}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        key={routeKey}
+        variants={pageVariants}
+        initial="initial"
+        animate="animate"
+        className={className}
+      >
+        {children}
+      </motion.div>
+    </MotionConfig>
   );
 }

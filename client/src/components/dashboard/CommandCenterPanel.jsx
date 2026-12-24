@@ -1,5 +1,7 @@
+import { motion } from 'motion/react';
 import { ArrowUpRight, CheckSquare, FileText, Plus } from 'lucide-react';
 import { Github } from '../common/BrandIcons';
+import { DN_EASE } from '../motion';
 
 export default function CommandCenterPanel({
   onNewProject,
@@ -57,9 +59,12 @@ export default function CommandCenterPanel({
         {actions.map((action) => {
           const Icon = action.icon;
           return (
-            <button
+            <motion.button
               key={action.id}
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.99 }}
+              transition={{ duration: 0.14, ease: DN_EASE }}
               onClick={action.onClick}
               className={`group flex w-full items-center justify-between rounded-[var(--dn-radius-md)] border px-3 py-2.5 text-left transition-colors duration-[var(--dn-motion-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
                 action.primary
@@ -69,7 +74,7 @@ export default function CommandCenterPanel({
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--dn-radius-sm)] border ${
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--dn-radius-sm)] border transition-colors ${
                     action.primary
                       ? 'border-[var(--dn-brand-primary)]/30 bg-[var(--dn-bg-surface)] text-[var(--dn-brand-primary-text)]'
                       : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] group-hover:text-[var(--dn-text-primary)]'
@@ -90,9 +95,9 @@ export default function CommandCenterPanel({
               <ArrowUpRight
                 size={13}
                 aria-hidden="true"
-                className="shrink-0 text-[var(--dn-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--dn-text-primary)]"
+                className="shrink-0 text-[var(--dn-text-muted)] transition-transform duration-[var(--dn-motion-fast)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--dn-text-primary)]"
               />
-            </button>
+            </motion.button>
           );
         })}
       </div>
