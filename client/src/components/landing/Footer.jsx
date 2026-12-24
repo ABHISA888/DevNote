@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
-import { Github, Linkedin } from '../common/BrandIcons';
+import { Github } from '../common/BrandIcons';
 import { DevNoteLogo } from '../brand';
+import AnimatedContent from '../reactbits/AnimatedContent';
 
 const columns = [
   {
@@ -9,6 +10,7 @@ const columns = [
     links: [
       { label: 'Capabilities', href: '#features' },
       { label: 'Workflow', href: '#workflow' },
+      { label: 'Security', href: '#environment' },
       { label: 'Pricing', href: '#pricing' },
       { label: 'About', href: '#about' },
     ],
@@ -23,23 +25,28 @@ const columns = [
   {
     heading: 'Resources',
     links: [
-      { label: 'Repository', href: 'https://github.com/ABHISA888/DevNote', external: true },
-      { label: 'Support', href: 'mailto:abhinivesh@devnote.io' },
+      { label: 'GitHub Repository', href: 'https://github.com/ABHISA888/DevNote', external: true },
+      { label: 'Contact', href: 'mailto:abhinivesh@devnote.io' },
     ],
   },
 ];
 
-const socialLinks = [
-  { icon: Github, label: 'GitHub', href: 'https://github.com/ABHISA888/DevNote' },
-  { icon: Linkedin, label: 'LinkedIn', href: 'https://linkedin.com' },
-  { icon: Mail, label: 'Email', href: 'mailto:abhinivesh@devnote.io' },
+const verifiedSocialLinks = [
+  { icon: Github, label: 'GitHub', href: 'https://github.com/ABHISA888/DevNote', external: true },
+  { icon: Mail, label: 'Email', href: 'mailto:abhinivesh@devnote.io', external: false },
 ];
 
 export default function Footer() {
   return (
     <footer className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
+        <AnimatedContent
+          distance={18}
+          duration={0.5}
+          stagger={0.05}
+          trigger="scroll"
+          className="grid grid-cols-2 gap-8 lg:grid-cols-4"
+        >
           {/* Brand column */}
           <div className="col-span-2 lg:col-span-1">
             <Link
@@ -55,12 +62,12 @@ export default function Footer() {
             </p>
 
             <div className="mt-5 flex items-center gap-2.5">
-              {socialLinks.map(({ icon: Icon, label, href }) => (
+              {verifiedSocialLinks.map(({ icon: Icon, label, href, external }) => (
                 <a
                   key={label}
                   href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noopener noreferrer' : undefined}
                   aria-label={label}
                   className="flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-muted)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
                 >
@@ -101,11 +108,11 @@ export default function Footer() {
               </ul>
             </div>
           ))}
-        </div>
+        </AnimatedContent>
 
         <div className="mt-12 border-t border-[var(--dn-border-subtle)] pt-6 text-center">
           <p className="text-xs text-[var(--dn-text-muted)]">
-            © {new Date().getFullYear()} DevNote. Designed and built by Abhinivesh S. All rights reserved.
+            © {new Date().getFullYear()} DevNote. Engineered by Abhinivesh S and DevaHarsheni.
           </p>
         </div>
       </div>

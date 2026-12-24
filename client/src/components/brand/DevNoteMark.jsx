@@ -18,17 +18,15 @@ const TONE_COLORS = {
 
 /**
  * DevNoteMark — Scalable architectural notebook-D brand mark.
- *
- * Geometry:
- * - Hardcover capital "D" silhouette with integrated left binding spine
- * - Subtle ruled page lines (simplified at <= 20px for crisp 16px legibility)
- * - Minimal angled pen nib/barrel in the lower-right negative space
+ * Exposes `data-logo-part` attributes for coordinated GSAP stroke/reveal timelines
+ * when `gsapDriven={true}` while preserving static & CSS modes elsewhere.
  */
 export default function DevNoteMark({
   size = 32,
   variant = 'brand',
   tone = 'auto',
   animated = false,
+  gsapDriven = false,
   reducedMotion = false,
   className = '',
   title = 'DevNote',
@@ -47,6 +45,7 @@ export default function DevNoteMark({
   const coverStroke = isCompact ? 4.6 : 4;
   const spineStroke = isCompact ? 3.2 : 2.8;
   const lineStroke = isCompact ? 3 : 2.6;
+  const useCssAnim = animated && !gsapDriven;
 
   return (
     <svg
@@ -56,7 +55,7 @@ export default function DevNoteMark({
       viewBox="0 0 64 64"
       fill="none"
       shapeRendering="geometricPrecision"
-      className={`shrink-0 ${animated ? 'dn-logo-animated' : ''} ${className}`.trim()}
+      className={`shrink-0 ${useCssAnim ? 'dn-logo-animated' : ''} ${className}`.trim()}
       data-animated={animated ? 'true' : 'false'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-variant={variant}
@@ -69,7 +68,8 @@ export default function DevNoteMark({
 
       {/* Notebook D Cover */}
       <path
-        className="dn-logo-cover"
+        data-logo-part="cover"
+        className={useCssAnim ? 'dn-logo-cover' : undefined}
         d="M13 10H30C44 10 52 18.5 52 32C52 45.5 44 54 30 54H13C11.9 54 11 53.1 11 52V12C11 10.9 11.9 10 13 10Z"
         stroke={coverColor}
         strokeWidth={coverStroke}
@@ -78,7 +78,8 @@ export default function DevNoteMark({
 
       {/* Integrated Notebook Spine */}
       <path
-        className="dn-logo-spine"
+        data-logo-part="spine"
+        className={useCssAnim ? 'dn-logo-spine' : undefined}
         d="M20 11.5V52.5"
         stroke={coverColor}
         strokeWidth={spineStroke}
@@ -89,14 +90,16 @@ export default function DevNoteMark({
       {isCompact ? (
         <>
           <path
-            className="dn-logo-line-1"
+            data-logo-part="line"
+            className={useCssAnim ? 'dn-logo-line-1' : undefined}
             d="M26 24H40"
             stroke={linesColor}
             strokeWidth={lineStroke}
             strokeLinecap="round"
           />
           <path
-            className="dn-logo-line-2"
+            data-logo-part="line"
+            className={useCssAnim ? 'dn-logo-line-2' : undefined}
             d="M26 33H35"
             stroke={linesColor}
             strokeWidth={lineStroke}
@@ -106,21 +109,24 @@ export default function DevNoteMark({
       ) : (
         <>
           <path
-            className="dn-logo-line-1"
+            data-logo-part="line"
+            className={useCssAnim ? 'dn-logo-line-1' : undefined}
             d="M26 22H40"
             stroke={linesColor}
             strokeWidth={lineStroke}
             strokeLinecap="round"
           />
           <path
-            className="dn-logo-line-2"
+            data-logo-part="line"
+            className={useCssAnim ? 'dn-logo-line-2' : undefined}
             d="M26 29.5H36"
             stroke={linesColor}
             strokeWidth={lineStroke}
             strokeLinecap="round"
           />
           <path
-            className="dn-logo-line-3"
+            data-logo-part="line"
+            className={useCssAnim ? 'dn-logo-line-3' : undefined}
             d="M26 37H31"
             stroke={linesColor}
             strokeWidth={lineStroke}
@@ -130,7 +136,7 @@ export default function DevNoteMark({
       )}
 
       {/* Minimal Architectural Pen Element */}
-      <g className="dn-logo-pen">
+      <g data-logo-part="pen" className={useCssAnim ? 'dn-logo-pen' : undefined}>
         <path
           d="M31.5 45L33.5 39.8L41.8 31.5L45 34.7L36.7 43L31.5 45Z"
           fill={penColor}

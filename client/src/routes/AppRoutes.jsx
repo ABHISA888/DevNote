@@ -1,9 +1,11 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 
-// ─── Public Pages ─────────────────────────────────────────────────────────────
-import LandingPage from '../pages/landing/LandingPage';
+// ─── Public Pages (lazy-loaded to keep GSAP & WebGL out of dashboard entry) ──
+const LandingPage = lazy(() => import('../pages/landing/LandingPage'));
 import LoginPage from '../pages/auth/LoginPage';
 import SignupPage from '../pages/auth/SignupPage';
+import AuthLayout from '../components/auth/AuthLayout';
 import ContactPage from '../pages/contact/ContactPage';
 
 // ─── Protected Routes Wrapper ──────────────────────────────────────────────────
@@ -31,9 +33,18 @@ export default function AppRoutes() {
   return (
     <Routes>
       {/* ── Public full-screen routes (no shell) ── */}
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={<div className="min-h-screen bg-[var(--dn-bg-canvas)]" />}>
+            <LandingPage />
+          </Suspense>
+        }
+      />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/workspace/invite/:inviteToken" element={<InvitePage />} />
 

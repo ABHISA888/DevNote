@@ -1,8 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { FolderKanban, FileText, CheckSquare, Key } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
+import { motion, MotionConfig } from 'motion/react';
+import {
+  CheckSquare,
+  ChevronRight,
+  FileText,
+  FolderKanban,
+  GitBranch,
+  Key,
+  Pin,
+} from 'lucide-react';
 import { Github } from '../common/BrandIcons';
 import WorkspacePreview from './WorkspacePreview';
-import { useScrollReveal } from '../../hooks/useScrollReveal';
+import AnimatedContent from '../reactbits/AnimatedContent';
+import SpotlightCard from '../reactbits/SpotlightCard';
+import { DN_EASE, DN_SPRING_SNAPPY } from '../motion';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const STORY_CHAPTERS = [
   {
@@ -10,51 +27,51 @@ const STORY_CHAPTERS = [
     previewTab: 'overview',
     number: '01',
     icon: FolderKanban,
-    title: 'Project Organization',
+    title: 'Organize Development Projects',
     summary:
-      'Structure every codebase with dedicated categories, deadlines, tech stacks, pinning, favorites, and role-based access.',
+      'Structure repositories with categories, deadlines, tech stacks, pinning, favorites, and role-based workspace access.',
     details: [
       'Separate Owner, Editor, and Viewer workspace permissions',
-      'Pin active repositories and organize delivery timelines',
+      'Pin active builds and track delivery timelines clearly',
     ],
   },
   {
     id: 'github',
-    previewTab: 'overview',
+    previewTab: 'github',
     number: '02',
     icon: Github,
-    title: 'GitHub Repository Integration',
+    title: 'Connect GitHub Repositories',
     summary:
       'Import repository metadata directly from GitHub so README documentation, commits, releases, and contributors stay beside your work.',
     details: [
-      'Auto-import README.md, primary language, and license details',
-      'Inspect latest commits, releases, and contributor profiles',
-    ],
-  },
-  {
-    id: 'notes',
-    previewTab: 'notes',
-    number: '03',
-    icon: FileText,
-    title: 'Developer Notes',
-    summary:
-      'Capture architecture decisions, setup steps, and engineering notes in Markdown right inside each project workspace.',
-    details: [
-      'Project-scoped Markdown notes with pinning and tags',
-      'Keep technical context linked directly to the repository',
+      'Import README.md, primary language, and repository license',
+      'Inspect latest commits, releases, and contributors in context',
     ],
   },
   {
     id: 'tasks',
     previewTab: 'tasks',
-    number: '04',
+    number: '03',
     icon: CheckSquare,
-    title: 'Task Collaboration',
+    title: 'Manage Tasks & Collaborators',
     summary:
-      'Coordinate delivery with Todo, In Progress, Review, and Completed workflows and assign multiple GitHub collaborators per task.',
+      'Coordinate delivery across Todo, In Progress, Review, and Completed workflows with multi-assignee GitHub attribution.',
     details: [
-      'Track priorities, due dates, and completion progress',
-      'Assign multiple GitHub profiles cleanly across tasks',
+      'Track task priority, completion progress, and due dates',
+      'Assign multiple GitHub collaborator profiles per task',
+    ],
+  },
+  {
+    id: 'notes',
+    previewTab: 'notes',
+    number: '04',
+    icon: FileText,
+    title: 'Capture Technical Notes',
+    summary:
+      'Document architecture decisions, runbooks, and onboarding notes in Markdown directly inside each project workspace.',
+    details: [
+      'Project-scoped Markdown notes with pinning and tags',
+      'Keep architecture context close to active repositories',
     ],
   },
   {
@@ -62,162 +79,498 @@ const STORY_CHAPTERS = [
     previewTab: 'env',
     number: '05',
     icon: Key,
-    title: 'Environment Configuration Management',
+    title: 'Manage Project Environment Config',
     summary:
       'Organize Development, Testing, and Production variables with AES-256-GCM secret encryption and Owner-only reveal.',
     details: [
       'Secret values stay masked in list and mutation responses',
-      'Owners explicitly reveal secrets with audit logging',
+      'Owners reveal secrets explicitly with no-store responses',
     ],
   },
 ];
 
-function StoryChapterCard({ chapter, isActive, onActivate, index }) {
-  const { ref, isVisible } = useScrollReveal({ threshold: 0.2 });
-  const cardRef = useRef(null);
-  const Icon = chapter.icon;
+const TASK_FLOW_STATES = ['Todo', 'In Progress', 'Review', 'Completed'];
 
-  const setRefs = (el) => {
-    ref.current = el;
-    cardRef.current = el;
-  };
-
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            onActivate(chapter.id);
-          }
-        }
-      },
-      { rootMargin: '-38% 0px -45% 0px', threshold: 0.05 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [chapter.id, onActivate]);
-
-  return (
-    <article
-      ref={setRefs}
-      data-visible={isVisible ? 'true' : 'false'}
-      style={{ '--dn-delay': `${Math.min(index * 50, 200)}ms` }}
-      onClick={() => onActivate(chapter.id)}
-      className={`dn-reveal cursor-pointer rounded-[var(--dn-radius-xl)] border p-6 transition-colors duration-[var(--dn-duration-base)] ${
-        isActive
-          ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-sm)]'
-          : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] hover:border-[var(--dn-border-default)]'
-      }`}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dn-radius-lg)] border ${
-              isActive
-                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary)]'
-                : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)]'
-            }`}
-          >
-            <Icon size={17} aria-hidden="true" />
-          </div>
-          <h3 className="text-base font-semibold tracking-[-0.015em] text-[var(--dn-text-primary)]">
-            {chapter.title}
-          </h3>
-        </div>
-        <span className="font-mono text-xs font-medium text-[var(--dn-accent-champagne-text)]">
-          {chapter.number}
-        </span>
-      </div>
-
-      <p className="mt-3 text-sm leading-relaxed text-[var(--dn-text-secondary)]">
-        {chapter.summary}
-      </p>
-
-      <ul className="mt-4 space-y-1.5 border-t border-[var(--dn-border-subtle)] pt-3">
-        {chapter.details.map((detail) => (
-          <li
-            key={detail}
-            className="flex items-start gap-2 text-xs text-[var(--dn-text-muted)]"
-          >
-            <span
-              aria-hidden="true"
-              className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--dn-brand-primary)]"
-            />
-            <span>{detail}</span>
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
-}
+const SAMPLE_REPOS = [
+  {
+    slug: 'ABHISA888/DevNote',
+    branch: 'main',
+    language: 'JavaScript · MERN',
+    license: 'MIT',
+    readme: 'Full-stack developer workspace uniting projects, tasks, Markdown notes, and env vault.',
+  },
+  {
+    slug: 'sample-org/api-gateway',
+    branch: 'release/v2',
+    language: 'Node.js · Express',
+    license: 'Apache-2.0',
+    readme: 'Sample service manifest imported from GitHub URL metadata for demonstration only.',
+  },
+];
 
 export default function FeaturesSection() {
-  const [activeChapterId, setActiveChapterId] = useState(STORY_CHAPTERS[0].id);
-  const { ref: headerRef, isVisible: headerVisible } = useScrollReveal();
+  const sectionRef = useRef(null);
+  const manualLockUntilRef = useRef(0);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
-  const activeChapter =
-    STORY_CHAPTERS.find((c) => c.id === activeChapterId) || STORY_CHAPTERS[0];
+  const [activeChapterId, setActiveChapterId] = useState(STORY_CHAPTERS[0].id);
+
+  // Local interactive Bento demo state
+  const [expandedProjectDemo, setExpandedProjectDemo] = useState(true);
+  const [demoTaskStageIndex, setDemoTaskStageIndex] = useState(1);
+  const [noteRawMode, setNoteRawMode] = useState(false);
+  const [selectedRepoIndex, setSelectedRepoIndex] = useState(0);
+
+  const activeIndex = Math.max(
+    0,
+    STORY_CHAPTERS.findIndex((c) => c.id === activeChapterId)
+  );
+  const activeChapter = STORY_CHAPTERS[activeIndex] || STORY_CHAPTERS[0];
+
+  const activateManual = (chapterId) => {
+    manualLockUntilRef.current = Date.now() + 1400;
+    setActiveChapterId(chapterId);
+  };
+
+  // Scroll-driven desktop chapter progression via gsap.matchMedia & ScrollTrigger
+  useGSAP(
+    () => {
+      const root = sectionRef.current;
+      if (!root || prefersReducedMotion) return undefined;
+
+      const mm = gsap.matchMedia();
+
+      mm.add('(min-width: 1024px)', () => {
+        const chapterEls = Array.from(root.querySelectorAll('[data-story-chapter]'));
+        chapterEls.forEach((el) => {
+          const cid = el.getAttribute('data-story-chapter');
+          if (!cid) return;
+
+          ScrollTrigger.create({
+            trigger: el,
+            start: 'top 56%',
+            end: 'bottom 44%',
+            onEnter: () => {
+              if (Date.now() > manualLockUntilRef.current) setActiveChapterId(cid);
+            },
+            onEnterBack: () => {
+              if (Date.now() > manualLockUntilRef.current) setActiveChapterId(cid);
+            },
+          });
+        });
+      });
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef, dependencies: [prefersReducedMotion] }
+  );
+
+  const progressPercent = Math.round(((activeIndex + 1) / STORY_CHAPTERS.length) * 100);
+  const currentRepo = SAMPLE_REPOS[selectedRepoIndex];
 
   return (
-    <section
-      id="features"
-      className="border-y border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/55 py-20 sm:py-24"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div
-          ref={headerRef}
-          data-visible={headerVisible ? 'true' : 'false'}
-          className="dn-reveal max-w-2xl"
-        >
-          <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-accent-champagne-text)]">
-            Workspace Architecture
-          </p>
-          <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl">
-            Every engineering artifact in one deliberate place.
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-[var(--dn-text-secondary)]">
-            Move from repository import to task delivery and encrypted configuration without jumping between disconnected tabs.
-          </p>
-        </div>
+    <MotionConfig reducedMotion="user">
+      <section
+        ref={sectionRef}
+        id="features"
+        className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-20 sm:py-24"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <AnimatedContent distance={24} duration={0.6} trigger="scroll" className="max-w-2xl">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
+              Scroll Product Tour
+            </p>
+            <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl">
+              Every engineering artifact in one deliberate place.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-[var(--dn-text-secondary)]">
+              Scroll through the five core workspace chapters or click any chapter to inspect the
+              interactive demonstration stage.
+            </p>
+          </AnimatedContent>
 
-        <div className="mt-14 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* ── Scroll Storytelling Chapters ── */}
-          <div className="space-y-4 lg:col-span-5">
-            {STORY_CHAPTERS.map((chapter, index) => (
-              <StoryChapterCard
-                key={chapter.id}
-                chapter={chapter}
-                index={index}
-                isActive={chapter.id === activeChapterId}
-                onActivate={setActiveChapterId}
-              />
-            ))}
-          </div>
+          {/* Desktop 12-Col Scroll Storytelling + Sticky Center Stage */}
+          <div className="mt-14 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Chapters List */}
+            <div className="space-y-3.5 lg:col-span-5">
+              {STORY_CHAPTERS.map((chapter) => {
+                const Icon = chapter.icon;
+                const isActive = chapter.id === activeChapterId;
+                return (
+                  <button
+                    key={chapter.id}
+                    type="button"
+                    data-story-chapter={chapter.id}
+                    onClick={() => activateManual(chapter.id)}
+                    aria-pressed={isActive}
+                    className={`w-full rounded-[var(--dn-radius-xl)] border p-5 text-left transition-all duration-[var(--dn-duration-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                      isActive
+                        ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-sm)]'
+                        : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)]/75 hover:border-[var(--dn-border-default)] hover:bg-[var(--dn-bg-surface)]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--dn-radius-lg)] border transition-colors ${
+                            isActive
+                              ? 'border-[var(--dn-brand-primary)]/40 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                              : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)]'
+                          }`}
+                        >
+                          <Icon size={16} aria-hidden="true" />
+                        </div>
+                        <h3 className="text-sm font-semibold tracking-[-0.015em] text-[var(--dn-text-primary)] sm:text-base">
+                          {chapter.title}
+                        </h3>
+                      </div>
+                      <span
+                        className={`font-mono text-xs font-semibold ${
+                          isActive
+                            ? 'text-[var(--dn-brand-primary-text)]'
+                            : 'text-[var(--dn-text-muted)]'
+                        }`}
+                      >
+                        {chapter.number}
+                      </span>
+                    </div>
 
-          {/* ── Sticky Context Preview (Desktop) ── */}
-          <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-24">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1 text-xs text-[var(--dn-text-muted)]">
-                <span className="font-mono">
-                  {activeChapter.number} — {activeChapter.title}
-                </span>
-                <span>Interactive preview</span>
+                    <p className="mt-3 text-xs leading-relaxed text-[var(--dn-text-secondary)] sm:text-sm">
+                      {chapter.summary}
+                    </p>
+
+                    <ul className="mt-3.5 space-y-1.5 border-t border-[var(--dn-border-subtle)] pt-3">
+                      {chapter.details.map((detail) => (
+                        <li
+                          key={detail}
+                          className="flex items-start gap-2 text-xs text-[var(--dn-text-muted)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--dn-brand-primary)]"
+                          />
+                          <span>{detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Sticky Stage (Desktop) */}
+            <div className="hidden lg:sticky lg:top-24 lg:col-span-7 lg:block">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2 font-mono text-xs">
+                    <span className="font-semibold text-[var(--dn-brand-primary-text)]">
+                      {activeChapter.number} / 05
+                    </span>
+                    <span className="text-[var(--dn-text-muted)]">&mdash;</span>
+                    <span className="font-medium text-[var(--dn-text-primary)]">
+                      {activeChapter.title}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-[var(--dn-text-muted)]">
+                    Sample Stage
+                  </span>
+                </div>
+
+                {/* Chapter Scroll Progress Rail */}
+                <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--dn-bg-muted)]">
+                  <motion.div
+                    className="h-full rounded-full bg-[var(--dn-brand-primary)]"
+                    animate={{ width: `${progressPercent}%` }}
+                    transition={DN_SPRING_SNAPPY}
+                  />
+                </div>
+
+                <WorkspacePreview
+                  activeTab={activeChapter.previewTab}
+                  onTabChange={(tabId) => {
+                    const matched = STORY_CHAPTERS.find((c) => c.previewTab === tabId);
+                    if (matched) activateManual(matched.id);
+                  }}
+                />
               </div>
-              <WorkspacePreview
-                activeTab={activeChapter.previewTab}
-                onTabChange={(tabId) => {
-                  const matched = STORY_CHAPTERS.find((c) => c.previewTab === tabId);
-                  if (matched) setActiveChapterId(matched.id);
-                }}
-              />
             </div>
           </div>
+
+          {/* Asymmetric Interactive Bento Demonstrations */}
+          <div className="mt-20 border-t border-[var(--dn-border-subtle)] pt-16">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
+                  Interactive Capabilities
+                </p>
+                <h3 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[var(--dn-text-primary)]">
+                  Built for direct manipulation, not passive reading.
+                </h3>
+              </div>
+              <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--dn-text-muted)]">
+                Interactive Sample Demos
+              </span>
+            </div>
+
+            <AnimatedContent
+              distance={32}
+              tilt={1.5}
+              stagger={0.07}
+              trigger="scroll"
+              className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+            >
+              {/* Bento 1 (col-span-7): Project Card Expanding Into Workspace */}
+              <SpotlightCard
+                className="border border-[var(--dn-border-subtle)] p-6 lg:col-span-7"
+                intensity={0.18}
+                borderGlow={0.38}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <FolderKanban
+                      size={15}
+                      className="text-[var(--dn-brand-primary-text)]"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--dn-text-muted)]">
+                      Workspace Expansion · Sample Demo
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedProjectDemo((v) => !v)}
+                    aria-expanded={expandedProjectDemo}
+                    className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-brand-primary)]"
+                  >
+                    {expandedProjectDemo ? 'Collapse card' : 'Expand workspace'}
+                  </button>
+                </div>
+
+                <h4 className="mt-4 text-lg font-semibold text-[var(--dn-text-primary)]">
+                  Switch seamlessly from portfolio view into full project context
+                </h4>
+
+                <motion.div
+                  layout
+                  transition={{ duration: 0.25, ease: DN_EASE }}
+                  className="mt-5 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Pin
+                        size={13}
+                        className="text-[var(--dn-brand-primary-text)]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-semibold text-[var(--dn-text-primary)]">
+                        api-platform-v2 (Demo)
+                      </span>
+                    </div>
+                    <span className="rounded-[var(--dn-radius-sm)] bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--dn-brand-primary-text)]">
+                      In Progress
+                    </span>
+                  </div>
+
+                  {expandedProjectDemo && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.2 }}
+                      className="mt-4 grid grid-cols-1 gap-2.5 border-t border-[var(--dn-border-subtle)] pt-3.5 sm:grid-cols-3"
+                    >
+                      <div className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-2.5">
+                        <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                          Role Access
+                        </span>
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--dn-text-primary)]">
+                          Owner · Team (3)
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-2.5">
+                        <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                          Modules Linked
+                        </span>
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--dn-text-primary)]">
+                          Tasks, Notes, Vault
+                        </p>
+                      </div>
+                      <div className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-2.5">
+                        <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                          Stack
+                        </span>
+                        <p className="mt-0.5 text-xs font-semibold text-[var(--dn-text-primary)]">
+                          Node · React · Mongo
+                        </p>
+                      </div>
+                    </motion.div>
+                  )}
+                </motion.div>
+              </SpotlightCard>
+
+              {/* Bento 2 (col-span-5): Task Workflow Transitions */}
+              <SpotlightCard
+                className="border border-[var(--dn-border-subtle)] p-6 lg:col-span-5"
+                intensity={0.18}
+                borderGlow={0.38}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--dn-text-muted)]">
+                    Task Flow · Demo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDemoTaskStageIndex((i) => (i + 1) % TASK_FLOW_STATES.length)
+                    }
+                    className="inline-flex items-center gap-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-brand-primary)]"
+                  >
+                    <span>Advance state</span>
+                    <ChevronRight size={12} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <h4 className="mt-4 text-lg font-semibold text-[var(--dn-text-primary)]">
+                  Move tasks cleanly across lifecycle states
+                </h4>
+
+                <div className="mt-5 space-y-3 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4">
+                  <p className="text-xs font-medium text-[var(--dn-text-primary)]">
+                    Sample Task: Validate RBAC invite link checks
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TASK_FLOW_STATES.map((stateName, idx) => {
+                      const active = idx === demoTaskStageIndex;
+                      return (
+                        <button
+                          key={stateName}
+                          type="button"
+                          onClick={() => setDemoTaskStageIndex(idx)}
+                          className={`relative rounded-[var(--dn-radius-md)] px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                            active
+                              ? 'text-[var(--dn-brand-primary-fg)]'
+                              : 'border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-muted)] hover:text-[var(--dn-text-primary)]'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="bento-task-stage-pill"
+                              transition={DN_SPRING_SNAPPY}
+                              aria-hidden="true"
+                              className="absolute inset-0 -z-0 rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)]"
+                            />
+                          )}
+                          <span className="relative z-10">{stateName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </SpotlightCard>
+
+              {/* Bento 3 (col-span-5): Technical Markdown Note Reveal */}
+              <SpotlightCard
+                className="border border-[var(--dn-border-subtle)] p-6 lg:col-span-5"
+                intensity={0.18}
+                borderGlow={0.38}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--dn-text-muted)]">
+                    Markdown Notes · Demo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNoteRawMode((v) => !v)}
+                    className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-brand-primary)]"
+                  >
+                    {noteRawMode ? 'Preview' : 'Markdown'}
+                  </button>
+                </div>
+
+                <h4 className="mt-4 text-lg font-semibold text-[var(--dn-text-primary)]">
+                  Keep architectural context readable
+                </h4>
+
+                <div className="mt-5 min-h-[112px] rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-3.5 text-xs">
+                  {noteRawMode ? (
+                    <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-[var(--dn-text-secondary)]">
+                      {`### Auth Guards\n- Owner: manage team & secrets\n- Editor: tasks & non-secret keys`}
+                    </pre>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="font-serif text-sm font-medium text-[var(--dn-text-primary)]">
+                        Auth Guards
+                      </p>
+                      <p className="text-[var(--dn-text-secondary)]">
+                        <strong>Owner</strong> manages team &amp; secrets; <strong>Editor</strong>{' '}
+                        updates tasks and non-secret keys.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </SpotlightCard>
+
+              {/* Bento 4 (col-span-7): Repository Import Demonstration */}
+              <SpotlightCard
+                className="border border-[var(--dn-border-subtle)] p-6 lg:col-span-7"
+                intensity={0.18}
+                borderGlow={0.38}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <GitBranch
+                      size={15}
+                      className="text-[var(--dn-brand-primary-text)]"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--dn-text-muted)]">
+                      GitHub Repository Import · Demo
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {SAMPLE_REPOS.map((repo, idx) => (
+                      <button
+                        key={repo.slug}
+                        type="button"
+                        onClick={() => setSelectedRepoIndex(idx)}
+                        className={`rounded-[var(--dn-radius-md)] border px-2 py-1 font-mono text-[10px] transition-colors ${
+                          selectedRepoIndex === idx
+                            ? 'border-[var(--dn-brand-primary)]/50 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                            : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-muted)]'
+                        }`}
+                      >
+                        {repo.slug.split('/')[1]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <h4 className="mt-4 text-lg font-semibold text-[var(--dn-text-primary)]">
+                  Import repository metadata in one step
+                </h4>
+
+                <div className="mt-5 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4 font-mono text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--dn-text-primary)]">
+                      {currentRepo.slug}
+                    </span>
+                    <div className="flex items-center gap-2 text-[10px] text-[var(--dn-text-muted)]">
+                      <span>{currentRepo.branch}</span>
+                      <span>&middot;</span>
+                      <span>{currentRepo.language}</span>
+                      <span>&middot;</span>
+                      <span>{currentRepo.license}</span>
+                    </div>
+                  </div>
+                  <p className="mt-2 font-sans text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                    {currentRepo.readme}
+                  </p>
+                </div>
+              </SpotlightCard>
+            </AnimatedContent>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </MotionConfig>
   );
 }

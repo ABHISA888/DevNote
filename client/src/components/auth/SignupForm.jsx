@@ -65,6 +65,7 @@ export default function SignupForm() {
   const passwordValue = watch('password', '');
 
   const onSubmit = async (data) => {
+    if (isSubmitting) return;
     try {
       const result = await registerUser(data.fullName, data.email, data.password);
       if (result && result.success) {
@@ -146,7 +147,7 @@ export default function SignupForm() {
 
       <Link
         to={`/login${window.location.search}`}
-        className="flex h-10 w-full items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-sm font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+        className="flex h-10 w-full items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] text-sm font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
       >
         Sign In to Existing Account
       </Link>

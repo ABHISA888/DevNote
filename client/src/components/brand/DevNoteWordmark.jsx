@@ -26,6 +26,7 @@ export default function DevNoteWordmark({
   variant = 'brand',
   tone = 'auto',
   animated = false,
+  gsapDriven = false,
   reducedMotion = false,
   className = '',
 }) {
@@ -33,11 +34,13 @@ export default function DevNoteWordmark({
   const toneSet = TONE_WORDMARK[tone] || TONE_WORDMARK.auto;
   const primaryClass = variant === 'monochrome' ? 'text-current' : toneSet.primary;
   const secondaryClass = variant === 'monochrome' ? 'text-current opacity-80' : toneSet.secondary;
+  const useCssAnim = animated && !gsapDriven;
 
   return (
     <span
+      data-logo-part="wordmark"
       className={`inline-flex items-baseline font-sans leading-none select-none ${sizeClass} ${
-        animated ? 'dn-logo-wordmark' : ''
+        useCssAnim ? 'dn-logo-wordmark' : ''
       } ${className}`.trim()}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
     >

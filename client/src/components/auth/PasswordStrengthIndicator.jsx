@@ -1,4 +1,6 @@
+import { motion } from 'motion/react';
 import { Check } from 'lucide-react';
+import { DN_EASE } from '../motion';
 
 export default function PasswordStrengthIndicator({ value = '' }) {
   const hasMinLength = value.length >= 8;
@@ -15,32 +17,39 @@ export default function PasswordStrengthIndicator({ value = '' }) {
     if (hasNumber) score++;
   }
 
-  const getBarColor = (index) => {
-    if (score === 0) return 'bg-[var(--dn-bg-muted)]';
-    if (score === 1) return index < 1 ? 'bg-[var(--dn-status-danger)]' : 'bg-[var(--dn-bg-muted)]';
-    if (score === 2) return index < 2 ? 'bg-[var(--dn-status-warning)]' : 'bg-[var(--dn-bg-muted)]';
-    if (score === 3) return index < 3 ? 'bg-[var(--dn-brand-primary)] opacity-75' : 'bg-[var(--dn-bg-muted)]';
+  const getSegmentFillClass = () => {
+    if (score <= 1) return 'bg-[var(--dn-status-danger)]';
+    if (score === 2) return 'bg-[var(--dn-status-warning)]';
     return 'bg-[var(--dn-brand-primary)]';
   };
 
   return (
-    <div className="space-y-2 mt-2">
-      <div className="flex gap-1 h-1 w-full" aria-hidden="true">
-        {[0, 1, 2, 3].map((index) => (
-          <div
-            key={index}
-            className={`h-full flex-1 rounded-full transition-colors duration-[var(--dn-duration-base)] ${getBarColor(
-              index
-            )}`}
-          />
-        ))}
+    <div className="mt-2 space-y-2">
+      <div className="flex h-1 w-full gap-1" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => {
+          const active = index < score;
+          return (
+            <div
+              key={index}
+              className="relative h-full flex-1 overflow-hidden rounded-full bg-[var(--dn-bg-muted)]"
+            >
+              <motion.div
+                initial={false}
+                animate={{ scaleX: active ? 1 : 0 }}
+                transition={{ duration: 0.2, ease: DN_EASE }}
+                style={{ transformOrigin: 'left center' }}
+                className={`h-full w-full ${getSegmentFillClass()}`}
+              />
+            </div>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
         <div
           className={`flex items-center gap-1.5 transition-colors ${
             hasMinLength
-              ? 'text-[var(--dn-brand-primary)] font-semibold'
+              ? 'font-semibold text-[var(--dn-brand-primary-text)]'
               : 'text-[var(--dn-text-muted)]'
           }`}
         >
@@ -48,7 +57,7 @@ export default function PasswordStrengthIndicator({ value = '' }) {
             aria-hidden="true"
             className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-colors ${
               hasMinLength
-                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary)]'
+                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
                 : 'border-[var(--dn-border-strong)] bg-transparent text-transparent'
             }`}
           >
@@ -60,7 +69,7 @@ export default function PasswordStrengthIndicator({ value = '' }) {
         <div
           className={`flex items-center gap-1.5 transition-colors ${
             hasSymbol
-              ? 'text-[var(--dn-brand-primary)] font-semibold'
+              ? 'font-semibold text-[var(--dn-brand-primary-text)]'
               : 'text-[var(--dn-text-muted)]'
           }`}
         >
@@ -68,7 +77,7 @@ export default function PasswordStrengthIndicator({ value = '' }) {
             aria-hidden="true"
             className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border transition-colors ${
               hasSymbol
-                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary)]'
+                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
                 : 'border-[var(--dn-border-strong)] bg-transparent text-transparent'
             }`}
           >

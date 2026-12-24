@@ -1,114 +1,138 @@
-import { Link } from 'react-router-dom';
-import { Shield, Sun, Moon, ArrowLeft } from 'lucide-react';
-import { DevNoteLogo } from '../brand';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { ArrowLeft, Moon, Shield, Sun } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { DN_EASE } from '../motion';
+
+const AuthBrandShowcase = lazy(() => import('./AuthBrandShowcase'));
+
+function useIsDesktopSplit() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  return isDesktop;
+}
 
 /**
- * AuthLayout component
- *
- * Shared editorial split-screen layout for Login and Signup screens.
- * Preserves top-of-viewport form positioning on mobile so keyboards never
- * obstruct primary submit controls.
+ * AuthLayout — Split-screen Midnight Studio authentication shell.
+ * Supports both React Router layout usage (<Outlet />) and direct `{children}`.
+ * Lazy-loads the desktop brand panel only at >= 1024px so mobile and dashboard
+ * bundles stay compact and forms render immediately.
  */
 export default function AuthLayout({ children }) {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const location = useLocation();
+  const isDesktop = useIsDesktopSplit();
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row bg-[var(--dn-bg-canvas)] text-[var(--dn-text-primary)]">
-      {/* ── LEFT PANEL: Obsidian Editorial Brand Context (Desktop Only) ── */}
-      <aside className="hidden lg:flex lg:w-[46%] flex-col justify-between border-r border-[#242b27] bg-[#101413] px-12 py-12 text-[#F8F7F4]">
-        <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6D9787]"
-            aria-label="DevNote home"
-          >
-            <DevNoteLogo size="md" tone="dark" animated={false} />
-          </Link>
-        </div>
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col bg-[var(--dn-bg-canvas)] text-[var(--dn-text-primary)] lg:flex-row">
+        {/* Desktop Brand Presentation Panel (stays mounted across /login <-> /signup) */}
+        {isDesktop && (
+          <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[46%] lg:shrink-0 border-r border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]">
+            <Suspense fallback={<div className="h-full w-full bg-[var(--dn-bg-surface)]" />}>
+              <AuthBrandShowcase />
+            </Suspense>
+          </aside>
+        )}
 
-        <div className="max-w-md space-y-6">
-          <span aria-hidden="true" className="block h-px w-12 bg-[#C5A477]" />
-          <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.025em] text-[#F8F7F4]">
-            Never lose your{' '}
-            <span className="font-serif font-medium italic text-[#6D9787]">
-              project context.
-            </span>
-          </h2>
-          <p className="text-sm leading-relaxed text-[#C9C5BC]">
-            One workspace for your repositories, tasks, technical notes, and environment configuration—organized by project and scoped by role.
-          </p>
+        {/* Active Credential Column */}
+        <div className="relative flex flex-1 flex-col items-center justify-start px-4 pb-10 pt-5 sm:px-6 lg:justify-center lg:px-12 lg:py-10">
+          {/* Subtle mobile porcelain/violet top tint */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-44 lg:hidden"
+            style={{
+              backgroundImage:
+                'radial-gradient(ellipse 80% 70% at 50% 0%, var(--dn-brand-primary-subtle) 0%, transparent 75%)',
+            }}
+          />
 
-          <ul className="space-y-3 border-t border-[#242b27] pt-6 text-xs text-[#C9C5BC]">
-            {[
-              'GitHub repository README, stats, and commit sync',
-              'Multi-assignee tasks with Owner, Editor, and Viewer roles',
-              'AES-256-GCM encrypted environment secrets with Owner reveal',
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C5A477]"
-                />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+          {/* Top utility bar */}
+          <div className="relative z-10 mb-5 flex w-full max-w-[430px] items-center justify-between lg:mb-7">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-[var(--dn-radius-md)] px-2 py-1.5 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-surface)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            >
+              <ArrowLeft size={13} aria-hidden="true" />
+              <span>Back to home</span>
+            </Link>
 
-        <p className="font-mono text-[11px] text-[#9A988F]">
-          DevNote Workspace
-        </p>
-      </aside>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+              }
+              title={resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}
+              className="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {resolvedTheme === 'dark' ? (
+                  <motion.span
+                    key="auth-sun"
+                    initial={{ opacity: 0, rotate: -35, scale: 0.8 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 35, scale: 0.8 }}
+                    transition={{ duration: 0.14, ease: DN_EASE }}
+                    className="inline-flex"
+                  >
+                    <Sun size={14} aria-hidden="true" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="auth-moon"
+                    initial={{ opacity: 0, rotate: 35, scale: 0.8 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: -35, scale: 0.8 }}
+                    transition={{ duration: 0.14, ease: DN_EASE }}
+                    className="inline-flex"
+                  >
+                    <Moon size={14} aria-hidden="true" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
 
-      {/* ── RIGHT PANEL: Active Credential Card ── */}
-      <div className="flex flex-1 flex-col items-center justify-start px-4 pb-12 pt-5 sm:px-6 lg:justify-center lg:px-12 lg:py-12">
-        {/* Top utility bar */}
-        <div className="mb-6 flex w-full max-w-[420px] items-center justify-between lg:mb-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 rounded-[var(--dn-radius-md)] px-2 py-1 text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-subtle)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-          >
-            <ArrowLeft size={13} aria-hidden="true" />
-            <span>Back to home</span>
-          </Link>
+          <div className="relative z-10 w-full max-w-[430px] space-y-4">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={children ? 'auth-child' : location.pathname}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: DN_EASE }}
+              >
+                {children ?? <Outlet />}
+              </motion.div>
+            </AnimatePresence>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={
-              resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-            }
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-          >
-            {resolvedTheme === 'dark' ? (
-              <Sun size={15} aria-hidden="true" />
-            ) : (
-              <Moon size={15} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        <div
-          className="dn-hero-stagger w-full max-w-[420px] space-y-5"
-          data-ready="true"
-          style={{ '--dn-delay': '40ms' }}
-        >
-          {children}
-
-          {/* Security Trust Note */}
-          <div className="flex items-start gap-3 rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-4 text-left">
-            <Shield
-              size={15}
-              className="mt-0.5 shrink-0 text-[var(--dn-brand-primary)]"
-              aria-hidden="true"
-            />
-            <p className="text-[11px] leading-relaxed text-[var(--dn-text-muted)]">
-              Your account sessions and project environment secrets are protected with signed JWT authentication and server-side encryption.
-            </p>
+            {/* Security Trust Note */}
+            <div className="flex items-start gap-3 rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-3.5 text-left">
+              <Shield
+                size={14}
+                className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]"
+                aria-hidden="true"
+              />
+              <p className="text-[11px] leading-relaxed text-[var(--dn-text-muted)]">
+                Sessions and project environment variables are protected with signed JWT authentication and server-side AES-256-GCM encryption.
+              </p>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
