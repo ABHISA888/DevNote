@@ -1,87 +1,91 @@
-import { Bell, Calendar, Clock, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Bell, Calendar, Clock } from 'lucide-react';
 
-export default function TimelineAlertsCard({ startDate, deadline, estimatedDuration, reminderToggle, reminderDaysBefore, priority }) {
-  const formattedStart = startDate ? new Date(startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not set';
-  const formattedDeadline = deadline ? new Date(deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not set';
+export default function TimelineAlertsCard({
+  startDate,
+  deadline,
+  estimatedDuration,
+  reminderToggle,
+  reminderDaysBefore,
+  priority,
+}) {
+  const formattedStart = startDate
+    ? new Date(startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Not set';
+  const formattedDeadline = deadline
+    ? new Date(deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Not set';
+
+  const priorityBadgeClass =
+    priority === 'Critical'
+      ? 'border-[var(--dn-status-danger-border)] bg-[var(--dn-status-danger-bg)] text-[var(--dn-status-danger)]'
+      : priority === 'High'
+      ? 'border-[var(--dn-status-warning-border)] bg-[var(--dn-status-warning-bg)] text-[var(--dn-status-warning)]'
+      : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)]';
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h3 className="mb-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-        Timeline & Alerts
+    <section
+      aria-labelledby="workspace-timeline-alerts-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <h3 id="workspace-timeline-alerts-heading" className="mb-4 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+        Timeline &amp; Reminders
       </h3>
-      <div className="space-y-3.5">
-        {/* Start Date */}
-        <div className="flex items-center justify-between text-xs font-semibold">
-          <div className="flex items-center gap-2 text-slate-500">
-            <Calendar size={14} />
+
+      <div className="space-y-3 text-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+            <Calendar size={13} className="text-[var(--dn-text-muted)]" />
             <span>Start Date</span>
           </div>
-          <span className="text-slate-800">{formattedStart}</span>
+          <span className="font-mono font-medium text-[var(--dn-text-primary)]">{formattedStart}</span>
         </div>
 
-        {/* Deadline */}
-        <div className="flex items-center justify-between text-xs font-semibold">
-          <div className="flex items-center gap-2 text-slate-500">
-            <Calendar size={14} />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+            <Calendar size={13} className="text-[var(--dn-text-muted)]" />
             <span>Deadline</span>
           </div>
-          <span className="text-slate-800">{formattedDeadline}</span>
+          <span className="font-mono font-medium text-[var(--dn-text-primary)]">{formattedDeadline}</span>
         </div>
 
-        {/* Estimated Duration */}
         {estimatedDuration && (
-          <div className="flex items-center justify-between text-xs font-semibold">
-            <div className="flex items-center gap-2 text-slate-500">
-              <Clock size={14} />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+              <Clock size={13} className="text-[var(--dn-text-muted)]" />
               <span>Est. Duration</span>
             </div>
-            <span className="text-slate-800">{estimatedDuration}</span>
+            <span className="font-mono font-medium text-[var(--dn-text-primary)]">{estimatedDuration}</span>
           </div>
         )}
 
-        {/* Priority */}
-        <div className="flex items-center justify-between text-xs font-semibold">
-          <div className="flex items-center gap-2 text-slate-500">
-            <AlertTriangle size={14} />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+            <AlertTriangle size={13} className="text-[var(--dn-text-muted)]" />
             <span>Priority</span>
           </div>
-          <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-            priority === 'Critical' ? 'bg-red-50 text-red-700 border border-red-100' :
-            priority === 'High' ? 'bg-orange-50 text-orange-700 border border-orange-100' :
-            priority === 'Low' ? 'bg-slate-50 text-slate-600 border border-slate-100' :
-            'bg-blue-50 text-blue-700 border border-blue-100'
-          }`}>
+          <span className={`rounded-[var(--dn-radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${priorityBadgeClass}`}>
             {priority || 'Medium'}
           </span>
         </div>
 
-        {/* Divider */}
-        <div className="border-t border-gray-100 my-2 pt-2" />
-
-        {/* Reminder Settings */}
-        <div className="flex items-start justify-between text-xs font-semibold">
-          <div className="flex items-center gap-2 text-slate-500">
-            <Bell size={14} className={reminderToggle ? 'text-primary-600' : 'text-slate-400'} />
-            <div className="flex flex-col">
+        <div className="border-t border-[var(--dn-border-subtle)] pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+              <Bell size={13} className={reminderToggle ? 'text-[var(--dn-brand-primary-text)]' : 'text-[var(--dn-text-muted)]'} />
               <span>Reminders</span>
-              <span className="text-[9px] font-medium text-slate-400">
-                {reminderToggle ? 'Email Alert Enabled' : 'Alert Disabled'}
-              </span>
             </div>
-          </div>
-          <div className="text-right">
             {reminderToggle ? (
-              <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-bold text-primary-700 border border-primary-100">
+              <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/30 bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-brand-primary-text)]">
                 {reminderDaysBefore} {reminderDaysBefore === 1 ? 'day' : 'days'} before
               </span>
             ) : (
-              <span className="rounded bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 border border-slate-100">
+              <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--dn-text-muted)]">
                 Disabled
               </span>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

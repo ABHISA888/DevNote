@@ -1,18 +1,11 @@
 import ProjectStatCard from './ProjectStatCard';
 
-/**
- * 🎓 TEACHING MOMENT: ProjectStats.jsx
- *
- * WHY THIS EXISTS:
- * The stat row (Status, Progress, Tasks, Days Left, Stack, Updated) gives
- * engineers a complete project snapshot without reading a single word of prose.
- * GitHub uses this for stars/forks/watchers, Linear for priority/estimate/cycle.
- * It's the data density pattern — maximum info in minimum space.
- */
-export default function ProjectStats({ stats }) {
+export default function ProjectStats({ stats = [] }) {
+  if (!stats.length) return null;
+
   return (
-    <div className="mx-4 sm:mx-6 mt-4 overflow-x-auto">
-      <div className="flex min-w-max divide-x divide-gray-100 rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--dn-border-subtle)] overflow-hidden rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
         {stats.map((stat) => (
           <ProjectStatCard
             key={stat.id}

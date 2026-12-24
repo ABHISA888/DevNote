@@ -1,14 +1,14 @@
-import { Star, GitFork, AlertCircle, Eye, GitBranch, Calendar, Tag } from 'lucide-react';
+import { AlertCircle, Calendar, Eye, GitBranch, GitFork, Star, Tag } from 'lucide-react';
 import { Github } from '../common/BrandIcons';
 
 export default function GithubStatsCard({ stats, release, githubUrl }) {
   if (!githubUrl || !stats) return null;
 
   const statItems = [
-    { label: 'Stars', value: stats.stars || 0, icon: Star, color: 'text-amber-500 bg-amber-50' },
-    { label: 'Forks', value: stats.forks || 0, icon: GitFork, color: 'text-blue-500 bg-blue-50' },
-    { label: 'Open Issues', value: stats.openIssues || 0, icon: AlertCircle, color: 'text-rose-500 bg-rose-50' },
-    { label: 'Watchers', value: stats.watchers || 0, icon: Eye, color: 'text-purple-500 bg-purple-50' },
+    { label: 'Stars', value: stats.stars || 0, icon: Star },
+    { label: 'Forks', value: stats.forks || 0, icon: GitFork },
+    { label: 'Open Issues', value: stats.openIssues || 0, icon: AlertCircle },
+    { label: 'Watchers', value: stats.watchers || 0, icon: Eye },
   ];
 
   const formattedDate = stats.lastUpdated
@@ -20,46 +20,54 @@ export default function GithubStatsCard({ stats, release, githubUrl }) {
     : null;
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section
+      aria-labelledby="workspace-gh-stats-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
       <div className="mb-4 flex items-center gap-2">
-        <Github size={16} className="text-slate-700" />
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        <Github size={15} className="text-[var(--dn-text-primary)]" />
+        <h3 id="workspace-gh-stats-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
           GitHub Repository Stats
         </h3>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
+      <div className="mb-4 grid grid-cols-2 gap-2.5">
         {statItems.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="rounded-xl border border-slate-100 p-3 flex flex-col gap-1.5 bg-slate-50/30">
+            <div
+              key={item.label}
+              className="flex flex-col gap-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-3"
+            >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{item.label}</span>
-                <span className={`p-1 rounded-lg ${item.color}`}>
-                  <Icon size={12} />
+                <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+                  {item.label}
                 </span>
+                <Icon size={12} className="text-[var(--dn-brand-primary-text)]" />
               </div>
-              <span className="text-base font-extrabold text-slate-800">{item.value.toLocaleString()}</span>
+              <span className="font-mono text-base font-semibold text-[var(--dn-text-primary)]">
+                {item.value.toLocaleString()}
+              </span>
             </div>
           );
         })}
       </div>
 
-      <div className="space-y-2 border-t border-slate-100 pt-3">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-          <div className="flex items-center gap-2">
-            <GitBranch size={13} className="text-slate-400" />
+      <div className="space-y-2 border-t border-[var(--dn-border-subtle)] pt-3 text-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+            <GitBranch size={13} className="text-[var(--dn-text-muted)]" />
             <span>Default Branch</span>
           </div>
-          <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded text-[10px]">
+          <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-text-primary)]">
             {stats.defaultBranch || 'main'}
           </span>
         </div>
 
         {release && (
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-            <div className="flex items-center gap-2">
-              <Tag size={13} className="text-slate-400" />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+              <Tag size={13} className="text-[var(--dn-text-muted)]" />
               <span>Latest Release</span>
             </div>
             {release.htmlUrl ? (
@@ -67,12 +75,12 @@ export default function GithubStatsCard({ stats, release, githubUrl }) {
                 href={release.htmlUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-bold text-primary-600 hover:underline hover:text-primary-700 bg-primary-50 px-2 py-0.5 rounded text-[10px]"
+                className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/30 bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-brand-primary-text)] hover:underline"
               >
                 {release.tagName || release.name}
               </a>
             ) : (
-              <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded text-[10px]">
+              <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-text-primary)]">
                 {release.tagName || release.name}
               </span>
             )}
@@ -80,15 +88,17 @@ export default function GithubStatsCard({ stats, release, githubUrl }) {
         )}
 
         {formattedDate && (
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-            <div className="flex items-center gap-2">
-              <Calendar size={13} className="text-slate-400" />
-              <span>Last Updated</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[var(--dn-text-secondary)]">
+              <Calendar size={13} className="text-[var(--dn-text-muted)]" />
+              <span>Last Synced</span>
             </div>
-            <span className="font-bold text-slate-700">{formattedDate}</span>
+            <span className="font-mono text-[11px] font-medium text-[var(--dn-text-primary)]">
+              {formattedDate}
+            </span>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

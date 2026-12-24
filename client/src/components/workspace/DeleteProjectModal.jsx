@@ -1,55 +1,109 @@
-import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AlertTriangle, X } from 'lucide-react';
+import { modalBackdropVariants, modalPanelVariants } from '../motion';
 
-export default function DeleteProjectModal({ isOpen, onClose, onConfirm }) {
-  if (!isOpen) return null;
+export default function DeleteProjectModal({ isOpen, projectName = '', onClose, onConfirm }) {
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
+  useEffect(() => {
+    if (isOpen) setIsDeleting(false);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape' && !isDeleting) onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, isDeleting, onClose]);
+
+  const handleConfirm = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await onConfirm?.();
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-      style={{ animation: 'fadeIn 150ms ease' }}
-    >
-      <div 
-        className="w-full max-w-sm rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
-        style={{ animation: 'scaleIn 150ms ease' }}
-      >
-        {/* Icon + Title */}
-        <div className="flex flex-col items-center px-6 pt-8 pb-4 text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
-            <AlertTriangle size={26} className="text-red-500" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-800">Delete Project?</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Are you sure you want to permanently delete this project?<br />
-            This action cannot be undone.
-          </p>
-        </div>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="delete-project-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="workspace-delete-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isDeleting) onClose();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--dn-bg-overlay)] p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              key="delete-project-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative w-full max-w-sm overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] shadow-[var(--dn-shadow-md)]"
+            >
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={onClose}
+                aria-label="Close delete confirmation"
+                className="absolute right-4 top-4 rounded-[var(--dn-radius-md)] p-1 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] disabled:opacity-40"
+              >
+                <X size={15} />
+              </button>
 
-        {/* Buttons */}
-        <div className="flex items-center justify-center gap-3 border-t border-gray-100 px-6 py-4 bg-gray-50/50 rounded-b-2xl">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-lg border border-gray-200 bg-white py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => { onConfirm(); onClose(); }}
-            className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-bold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700 active:scale-95"
-          >
-            Delete Project
-          </button>
-        </div>
-      </div>
-    </div>
+              <div className="flex flex-col items-center px-6 pt-7 pb-5 text-center">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--dn-status-danger-border)] bg-[var(--dn-status-danger-bg)] text-[var(--dn-status-danger)]">
+                  <AlertTriangle size={22} />
+                </div>
+                <h2 id="workspace-delete-title" className="text-base font-semibold text-[var(--dn-text-primary)]">
+                  Delete Project?
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                  Are you sure you want to permanently delete{' '}
+                  {projectName ? <span className="font-semibold text-[var(--dn-text-primary)]">&ldquo;{projectName}&rdquo;</span> : 'this project'}
+                  ?
+                  <br />
+                  <span className="font-medium text-[var(--dn-status-danger)]">This action cannot be undone.</span>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5 border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-5 py-4">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={onClose}
+                  className="flex-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] py-2 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-border-strong)] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirm}
+                  className="flex-1 rounded-[var(--dn-radius-md)] bg-[var(--dn-status-danger)] py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete Project'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

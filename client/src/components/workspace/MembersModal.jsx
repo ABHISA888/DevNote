@@ -1,15 +1,15 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Search, MoreVertical, Loader2, Copy, Check } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { X, Search, MoreVertical, Loader2, Copy, Check, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService } from '../../services/api/projectService';
+import { dropdownVariants, modalBackdropVariants, modalPanelVariants } from '../motion';
 
 export default function MembersModal({ isOpen, onClose, projectId, canManageMembers = false }) {
   const [members, setMembers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  
   const [inviteLink, setInviteLink] = useState('');
   const [isCopied, setIsCopied] = useState(false);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState('All Members');
 
@@ -17,21 +17,20 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
     if (!projectId) return;
     setIsLoading(true);
     try {
-      // Fetch active members
       const teamRes = await projectService.getTeam(projectId);
-      const activeMembers = teamRes.data.map(m => ({
+      const activeMembers = (teamRes.data || []).map((m) => ({
         id: m._id,
-        name: m.displayName || m.user?.name || 'Unknown User',
-        email: m.user?.email || 'N/A',
+        name: m.displayName || m.user?.name || m.githubUsername || 'Unknown User',
+        email: m.user?.email || (m.githubUsername ? `@${m.githubUsername}` : 'Member'),
         role: m.role,
         status: 'Active',
-        avatar: m.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${m.user?.email}`,
-        isInvite: false
+        avatar: m.githubAvatar || m.user?.avatar || null,
+        isInvite: false,
       }));
 
       setMembers(activeMembers);
 
-      // Invite links are owner-only. Members can still view the active team.
+      // Invite links are Owner-only. Editors & Viewers never request or receive invite tokens.
       if (canManageMembers) {
         try {
           const linkRes = await projectService.getInviteLink(projectId);
@@ -60,26 +59,22 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
     }
   }, [isOpen, fetchMembersAndInvites]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
-  };
+  const filteredMembers = members.filter((member) => {
+    const matchesSearch =
+      member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      member.email.toLowerCase().includes(searchQuery.toLowerCase());
 
-  const filteredMembers = members.filter(member => {
-    const matchesSearch = member.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          member.email.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    let matchesFilter = true;
-    if (filter !== 'All Members') {
-      if (filter === 'Pending') {
-        matchesFilter = member.status === 'Pending';
-      } else {
-        matchesFilter = member.role === filter;
-      }
-    }
-
-    return matchesSearch && matchesFilter;
+    if (filter !== 'All Members' && member.role !== filter) return false;
+    return matchesSearch;
   });
 
   const handleCopyLink = async () => {
@@ -87,9 +82,9 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
     try {
       await navigator.clipboard.writeText(inviteLink);
       setIsCopied(true);
-      toast.success('Invite link copied successfully.');
+      toast.success('Invite link copied.');
       setTimeout(() => setIsCopied(false), 2000);
-    } catch (err) {
+    } catch {
       toast.error('Failed to copy link');
     }
   };
@@ -99,7 +94,7 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
       toast.error('Owner cannot be removed.');
       return;
     }
-    
+
     try {
       const response = await projectService.removeTeamMember(projectId, id);
       if (!response.success) throw new Error(response.message || 'Failed to remove member');
@@ -110,18 +105,20 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
     }
   };
 
-  const handleEditRole = async (id, newRole, role, isInvite) => {
+  const handleEditRole = async (id, newRole, role) => {
     if (role === 'Owner') {
       toast.error('Owner role cannot be changed.');
       return;
     }
-    
+
     try {
       const response = await projectService.updateTeamMemberRole(projectId, id, newRole);
       if (!response.success) throw new Error(response.message || 'Failed to update role');
-      setMembers((current) => current.map((member) => (
-        member.id === id ? { ...member, role: response.data?.role || newRole } : member
-      )));
+      setMembers((current) =>
+        current.map((member) =>
+          member.id === id ? { ...member, role: response.data?.role || newRole } : member
+        )
+      );
       toast.success('Role updated');
     } catch (error) {
       toast.error(error.response?.data?.message || error.message || 'Failed to update role');
@@ -129,155 +126,169 @@ export default function MembersModal({ isOpen, onClose, projectId, canManageMemb
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-      style={{ animation: 'fadeIn 150ms ease' }}
-    >
-      <div 
-        className="relative w-full max-w-[700px] max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
-        style={{ animation: 'scaleIn 150ms ease' }}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5 shrink-0">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">Team Members</h2>
-            <p className="mt-0.5 text-xs font-medium text-slate-500">Manage project members and invite collaborators.</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="members-modal-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Team Members"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--dn-bg-overlay)] p-4 backdrop-blur-sm"
           >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-8">
-          
-          {/* Section 1: Current Members */}
-          <section>
-            {/* Search and Filter */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-              <div className="relative flex-1">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                  <Search size={14} />
+            <motion.div
+              key="members-modal-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative flex max-h-[90vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] shadow-[var(--dn-shadow-md)]"
+            >
+              {/* Header */}
+              <div className="flex shrink-0 items-start justify-between border-b border-[var(--dn-border-subtle)] px-6 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--dn-text-primary)]">Team Members</h2>
+                  <p className="mt-0.5 text-xs text-[var(--dn-text-secondary)]">
+                    Authorized workspace collaborators and permission roles.
+                  </p>
                 </div>
-                <input
-                  type="text"
-                  placeholder="Search Members..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 w-full rounded-md border border-gray-200 bg-white pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
-                />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close members modal"
+                  className="rounded-[var(--dn-radius-md)] p-1.5 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)]"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="h-9 w-full sm:w-36 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none transition hover:border-gray-300 focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
-              >
-                <option value="All Members">All Members</option>
-                <option value="Owner">Owner</option>
-                <option value="Editor">Editor</option>
-                <option value="Viewer">Viewer</option>
-              </select>
-            </div>
 
-            {/* Members List */}
-            <div className="rounded-xl border border-gray-100 bg-white shadow-sm overflow-hidden min-h-[150px] relative">
-              {isLoading ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/50 backdrop-blur-sm z-10">
-                  <Loader2 className="animate-spin text-primary-500" size={24} />
-                </div>
-              ) : null}
-              
-              {filteredMembers.length > 0 ? (
-                <div className="divide-y divide-gray-100">
-                  {filteredMembers.map((member) => (
-                    <div key={member.id} className="flex items-center justify-between p-4 transition-colors hover:bg-slate-50/50">
-                      <div className="flex items-center gap-3">
-                        <img src={member.avatar} alt={member.name} className="h-10 w-10 rounded-full" />
-                        <div>
-                          <p className="text-sm font-bold text-slate-800">{member.name}</p>
-                          <p className="text-xs font-medium text-slate-500">{member.email}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-3">
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          member.role === 'Owner' ? 'bg-purple-50 text-purple-600' :
-                          member.role === 'Editor' ? 'bg-blue-50 text-blue-600' :
-                          'bg-gray-100 text-gray-600'
-                        }`}>
-                          {member.role}
-                        </span>
-                        
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          member.status === 'Active' ? 'bg-green-50 text-green-600' :
-                          member.status === 'Pending' ? 'bg-yellow-50 text-yellow-600' :
-                          member.status === 'Expired' ? 'bg-red-50 text-red-600' :
-                          'bg-gray-50 text-gray-600'
-                        }`}>
-                          {member.status}
-                        </span>
-
-                        {canManageMembers && <MemberActionMenu 
-                          member={member} 
-                          onRemove={() => handleRemoveMember(member.id, member.role, member.isInvite)}
-                          onEditRole={(newRole) => handleEditRole(member.id, newRole, member.role, member.isInvite)}
-                        />}
-                      </div>
+              <div className="flex-1 space-y-6 overflow-y-auto p-6">
+                {/* Search and Filter */}
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="relative flex-1">
+                    <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--dn-text-muted)]">
+                      <Search size={14} />
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center p-8 text-center">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-50">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <input
+                      type="text"
+                      placeholder="Search members..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="h-9 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] pl-9 pr-3 text-xs text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none focus:border-[var(--dn-brand-primary)]"
+                    />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-800">No Members Found</h3>
-                  <p className="mt-1 text-xs text-slate-500 mb-4">Try adjusting your filters or invite new teammates.</p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Section 2: Invite New Member */}
-          {canManageMembers && <section className="rounded-xl border border-gray-100 bg-slate-50/50 p-5">
-            <h3 className="mb-4 text-sm font-bold text-slate-800">Invite Members</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-700">Workspace Invite Link</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={inviteLink || 'Generating link...'}
-                    className="h-10 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-sm text-slate-500 outline-none"
-                  />
-                  <button
-                    onClick={handleCopyLink}
-                    disabled={!inviteLink || inviteLink === 'Unable to load invite link'}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50"
+                  <select
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    className="h-9 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none focus:border-[var(--dn-brand-primary)] sm:w-36"
                   >
-                    {isCopied ? <Check size={16} /> : <Copy size={16} />}
-                    {isCopied ? 'Copied!' : 'Copy Link'}
-                  </button>
+                    <option value="All Members">All Members</option>
+                    <option value="Owner">Owner</option>
+                    <option value="Editor">Editor</option>
+                    <option value="Viewer">Viewer</option>
+                  </select>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Anyone with this link can request to join this workspace.</p>
-              </div>
-            </div>
-          </section>}
 
-        </div>
-      </div>
-      <style>{`
-        @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }
-        @keyframes slideIn { from { opacity: 0; transform: translateY(-10px) } to { opacity: 1; transform: translateY(0) } }
-      `}</style>
-    </div>
+                {/* Members List */}
+                <div className="relative min-h-[140px] overflow-hidden rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)]">
+                  {isLoading && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--dn-bg-surface)]/70 backdrop-blur-sm">
+                      <Loader2 className="animate-spin text-[var(--dn-brand-primary)]" size={22} />
+                    </div>
+                  )}
+
+                  {filteredMembers.length > 0 ? (
+                    <div className="divide-y divide-[var(--dn-border-subtle)]">
+                      {filteredMembers.map((member) => (
+                        <div key={member.id} className="flex items-center justify-between gap-3 p-3.5 transition-colors hover:bg-[var(--dn-bg-surface)]/60">
+                          <div className="flex min-w-0 items-center gap-3">
+                            {member.avatar ? (
+                              <img src={member.avatar} alt={member.name} className="h-9 w-9 shrink-0 rounded-full border border-[var(--dn-border-subtle)] object-cover" />
+                            ) : (
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] font-mono text-xs font-semibold text-[var(--dn-brand-primary-text)]">
+                                {member.name.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-[var(--dn-text-primary)]">{member.name}</p>
+                              <p className="truncate font-mono text-[11px] text-[var(--dn-text-muted)]">{member.email}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span
+                              className={`inline-flex items-center rounded-[var(--dn-radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                                member.role === 'Owner'
+                                  ? 'border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                                  : member.role === 'Editor'
+                                  ? 'border-[var(--dn-status-success-border)] bg-[var(--dn-status-success-bg)] text-[var(--dn-status-success)]'
+                                  : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-secondary)]'
+                              }`}
+                            >
+                              {member.role}
+                            </span>
+
+                            {canManageMembers && (
+                              <MemberActionMenu
+                                member={member}
+                                onRemove={() => handleRemoveMember(member.id, member.role, member.isInvite)}
+                                onEditRole={(newRole) => handleEditRole(member.id, newRole, member.role)}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-8 text-center">
+                      <Users size={24} className="mb-2 text-[var(--dn-text-muted)]" />
+                      <h3 className="text-xs font-semibold text-[var(--dn-text-primary)]">No Members Found</h3>
+                      <p className="mt-1 text-xs text-[var(--dn-text-muted)]">Try adjusting your search or role filter.</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Owner-Only Invite Link */}
+                {canManageMembers && (
+                  <section className="rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-4">
+                    <h3 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-text-primary)]">
+                      Workspace Invite Link
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={inviteLink || 'Generating link...'}
+                        className="h-9 flex-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 font-mono text-xs text-[var(--dn-text-secondary)] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyLink}
+                        disabled={!inviteLink || inviteLink === 'Unable to load invite link'}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-3.5 text-xs font-semibold text-[var(--dn-brand-primary-fg)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] disabled:opacity-50"
+                      >
+                        {isCopied ? <Check size={14} /> : <Copy size={14} />}
+                        <span>{isCopied ? 'Copied' : 'Copy Link'}</span>
+                      </button>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[var(--dn-text-muted)]">
+                      Only project Owners can view or share workspace invite links.
+                    </p>
+                  </section>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }
 
@@ -286,59 +297,72 @@ function MemberActionMenu({ member, onRemove, onEditRole }) {
   const ref = useRef(null);
 
   useEffect(() => {
+    if (!open) return undefined;
     const handle = (e) => {
       if (ref.current && !ref.current.contains(e.target)) setOpen(false);
     };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, []);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handle);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [open]);
 
   return (
     <div ref={ref} className="relative inline-block text-left">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+        aria-label={`Manage ${member.name}`}
+        className="flex h-7 w-7 items-center justify-center rounded-[var(--dn-radius-sm)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-surface)] hover:text-[var(--dn-text-primary)]"
       >
-        <MoreVertical size={16} />
+        <MoreVertical size={14} />
       </button>
 
-      {open && (
-        <div 
-          className="absolute right-0 top-8 z-50 w-36 rounded-lg border border-gray-100 bg-white py-1 shadow-lg shadow-slate-900/10"
-          style={{ animation: 'slideIn 150ms ease' }}
-        >
-          {member.role !== 'Owner' && (
-            <>
-              {member.role === 'Viewer' ? (
-                <button
-                  onClick={() => { setOpen(false); onEditRole('Editor'); }}
-                  className="flex w-full items-center px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Make Editor
-                </button>
-              ) : (
-                <button
-                  onClick={() => { setOpen(false); onEditRole('Viewer'); }}
-                  className="flex w-full items-center px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Make Viewer
-                </button>
-              )}
-            </>
-          )}
-          
-          <button
-            onClick={() => { setOpen(false); onRemove(); }}
-            className={`flex w-full items-center px-3 py-2 text-xs font-semibold transition ${
-              member.role === 'Owner' 
-                ? 'text-slate-400 cursor-not-allowed opacity-50' 
-                : 'text-red-600 hover:bg-red-50'
-            }`}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            variants={dropdownVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="absolute right-0 top-8 z-50 w-36 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-1 shadow-[var(--dn-shadow-md)]"
           >
-            {member.isInvite ? 'Revoke Invite' : 'Remove Member'}
-          </button>
-        </div>
-      )}
+            {member.role !== 'Owner' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onEditRole(member.role === 'Viewer' ? 'Editor' : 'Viewer');
+                }}
+                className="flex w-full items-center rounded-[var(--dn-radius-sm)] px-2.5 py-1.5 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-elevated)]"
+              >
+                {member.role === 'Viewer' ? 'Make Editor' : 'Make Viewer'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={member.role === 'Owner'}
+              onClick={() => {
+                setOpen(false);
+                onRemove();
+              }}
+              className={`flex w-full items-center rounded-[var(--dn-radius-sm)] px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                member.role === 'Owner'
+                  ? 'cursor-not-allowed text-[var(--dn-text-muted)] opacity-50'
+                  : 'text-[var(--dn-status-danger)] hover:bg-[var(--dn-status-danger-bg)]'
+              }`}
+            >
+              {member.isInvite ? 'Revoke Invite' : 'Remove Member'}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

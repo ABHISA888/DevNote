@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, UserPlus, Shield, X, ExternalLink, Check, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { projectService } from '../../services/api/projectService';
 import toast from 'react-hot-toast';
 
 function MemberRow({ member, onRoleChange, onRemove, isProjectOwner, primaryOwnerId }) {
-  const isPrimaryOwner = member.user && member.user._id === primaryOwnerId;
+  const memberUserId = member.user?._id ? String(member.user._id) : member.user ? String(member.user) : '';
+  const isPrimaryOwner =
+    member.role === 'Owner' || (primaryOwnerId && memberUserId && memberUserId === String(primaryOwnerId));
 
-  // Generate initials
-  const nameToUse = member.displayName || member.githubUsername || 'Contributor';
+  const nameToUse = member.displayName || member.user?.name || member.githubUsername || 'Contributor';
   const initials = nameToUse
     .split(' ')
     .map((w) => w[0])
@@ -15,67 +16,74 @@ function MemberRow({ member, onRoleChange, onRemove, isProjectOwner, primaryOwne
     .toUpperCase()
     .slice(0, 2);
 
-  const roleColors = {
-    Owner: 'bg-indigo-100 text-indigo-800',
-    Editor: 'bg-emerald-100 text-emerald-800',
-    Viewer: 'bg-slate-100 text-slate-800',
-  };
+  const avatarUrl = member.githubAvatar || member.user?.avatar;
+
+  const roleBadgeClass =
+    member.role === 'Owner'
+      ? 'border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+      : member.role === 'Editor'
+      ? 'border-[var(--dn-status-success-border)] bg-[var(--dn-status-success-bg)] text-[var(--dn-status-success)]'
+      : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)]';
 
   return (
-    <div className="flex items-center justify-between gap-3 py-2 border-b border-slate-50 last:border-0">
-      <div className="flex items-center gap-2.5 min-w-0">
-        {member.githubAvatar ? (
+    <div className="flex items-center justify-between gap-3 border-b border-[var(--dn-border-subtle)] py-2.5 last:border-0">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {avatarUrl ? (
           <img
-            src={member.githubAvatar}
+            src={avatarUrl}
             alt={nameToUse}
-            className="h-8 w-8 rounded-full border border-slate-100 object-cover"
+            className="h-8 w-8 shrink-0 rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] object-cover"
           />
         ) : (
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] font-mono text-[11px] font-semibold text-[var(--dn-brand-primary-text)]">
             {initials}
           </div>
         )}
         <div className="min-w-0">
-          <p className="flex items-center gap-1 text-xs font-bold text-slate-800 truncate">
-            {member.displayName}
+          <p className="flex items-center gap-1.5 truncate text-xs font-semibold text-[var(--dn-text-primary)]">
+            <span className="truncate">{nameToUse}</span>
             {member.githubUrl && (
               <a
                 href={member.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-slate-400 hover:text-slate-600 transition"
+                aria-label={`Open GitHub profile for ${member.githubUsername || nameToUse}`}
+                className="shrink-0 text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-brand-primary-text)]"
               >
                 <ExternalLink size={10} />
               </a>
             )}
           </p>
-          <p className="text-[10px] font-semibold text-slate-400 truncate">
-            @{member.githubUsername}
+          <p className="truncate font-mono text-[10px] text-[var(--dn-text-muted)]">
+            {member.githubUsername ? `@${member.githubUsername}` : member.user?.email || 'Member'}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         {isProjectOwner && !isPrimaryOwner ? (
-          <div className="flex items-center gap-1">
+          <>
             <select
               value={member.role}
               onChange={(e) => onRoleChange(member._id, e.target.value)}
-              className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 outline-none cursor-pointer focus:border-indigo-400"
+              aria-label={`Change role for ${nameToUse}`}
+              className="cursor-pointer rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--dn-text-primary)] outline-none focus:border-[var(--dn-brand-primary)]"
             >
               <option value="Editor">Editor</option>
               <option value="Viewer">Viewer</option>
             </select>
             <button
+              type="button"
               onClick={() => onRemove(member._id)}
-              className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 transition"
+              className="rounded-[var(--dn-radius-sm)] p-1 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-status-danger-bg)] hover:text-[var(--dn-status-danger)]"
               title="Remove member"
+              aria-label={`Remove ${nameToUse}`}
             >
               <Trash2 size={12} />
             </button>
-          </div>
+          </>
         ) : (
-          <span className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold ${roleColors[member.role] || 'bg-slate-100 text-slate-700'}`}>
+          <span className={`rounded-[var(--dn-radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold ${roleBadgeClass}`}>
             {member.role}
           </span>
         )}
@@ -88,10 +96,11 @@ export default function TeamMembersCard({
   projectId,
   members = [],
   primaryOwnerId,
-  isProjectOwner,
+  isProjectOwner = false,
   onInvite,
   onRemove,
   onRoleChange,
+  onOpenModal,
 }) {
   const [showInviteArea, setShowInviteArea] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,11 +109,10 @@ export default function TeamMembersCard({
   const [selectedRole, setSelectedRole] = useState('Viewer');
   const [invitingUsername, setInvitingUsername] = useState('');
 
-  // Debounced search on GitHub
   useEffect(() => {
     if (!searchQuery || searchQuery.trim().length < 2) {
       setSearchResults([]);
-      return;
+      return undefined;
     }
 
     const searchTimer = setTimeout(async () => {
@@ -129,9 +137,8 @@ export default function TeamMembersCard({
       setInvitingUsername(username);
       const res = await projectService.inviteTeamMember(projectId, username, selectedRole);
       if (res.success) {
-        toast.success(`Successfully added @${username} to the team`);
-        onInvite(res.data);
-        // Clear search
+        toast.success(`Added @${username} to the team`);
+        onInvite?.(res.data);
         setSearchQuery('');
         setSearchResults([]);
         setShowInviteArea(false);
@@ -146,80 +153,136 @@ export default function TeamMembersCard({
     }
   };
 
+  const visibleAvatars = members.slice(0, 5);
+  const avatarOverflow = Math.max(0, members.length - 5);
+
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-          Project Team
-        </h3>
-        {isProjectOwner && (
-          <button
-            onClick={() => setShowInviteArea(!showInviteArea)}
-            className="flex items-center gap-1 rounded bg-slate-50 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-800"
-          >
-            {showInviteArea ? (
-              <>
-                <X size={10} /> Close
-              </>
-            ) : (
-              <>
-                <Plus size={10} /> Add Member
-              </>
-            )}
-          </button>
-        )}
+    <section
+      aria-labelledby="workspace-team-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <div className="mb-3.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 id="workspace-team-heading" className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+            Project Team ({members.length})
+          </h3>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {onOpenModal && (
+            <button
+              type="button"
+              onClick={onOpenModal}
+              className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-strong)] hover:text-[var(--dn-text-primary)]"
+            >
+              Manage
+            </button>
+          )}
+          {isProjectOwner && (
+            <button
+              type="button"
+              onClick={() => setShowInviteArea((prev) => !prev)}
+              className="flex items-center gap-1 rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-brand-primary-text)] transition-colors hover:bg-[var(--dn-brand-primary)]/20"
+            >
+              {showInviteArea ? (
+                <>
+                  <X size={10} /> Close
+                </>
+              ) : (
+                <>
+                  <Plus size={10} /> Add
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* ── Invite/GitHub Search Area ── */}
+      {visibleAvatars.length > 0 && (
+        <div className="mb-3 flex items-center gap-2 border-b border-[var(--dn-border-subtle)] pb-3">
+          <div className="flex -space-x-1.5" aria-label="Team member avatars">
+            {visibleAvatars.map((m) => {
+              const label = m.displayName || m.user?.name || m.githubUsername || 'Member';
+              const src = m.githubAvatar || m.user?.avatar;
+              return src ? (
+                <img
+                  key={m._id || m.githubUsername || label}
+                  src={src}
+                  alt={label}
+                  title={label}
+                  className="h-6 w-6 rounded-full border border-[var(--dn-bg-surface)] bg-[var(--dn-bg-elevated)] object-cover"
+                />
+              ) : (
+                <span
+                  key={m._id || m.githubUsername || label}
+                  title={label}
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-[var(--dn-bg-surface)] bg-[var(--dn-bg-elevated)] font-mono text-[9px] font-semibold text-[var(--dn-text-secondary)]"
+                >
+                  {label.slice(0, 2).toUpperCase()}
+                </span>
+              );
+            })}
+            {avatarOverflow > 0 && (
+              <span className="flex h-6 min-w-6 items-center justify-center rounded-full border border-[var(--dn-bg-surface)] bg-[var(--dn-bg-muted)] px-1 font-mono text-[9px] font-semibold text-[var(--dn-text-secondary)]">
+                +{avatarOverflow}
+              </span>
+            )}
+          </div>
+          <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+            Authorized collaborators
+          </span>
+        </div>
+      )}
+
       {showInviteArea && (
-        <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50/50 p-3">
-          <div className="mb-3 flex items-center gap-2">
+        <div className="mb-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-3">
+          <div className="mb-2.5 flex items-center gap-2">
             <div className="relative flex-1">
               <input
                 type="text"
                 placeholder="Search GitHub username..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 placeholder-slate-400 outline-none transition focus:border-indigo-400"
+                className="h-8 w-full rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-2.5 pr-7 text-xs text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none focus:border-[var(--dn-brand-primary)]"
               />
               {searching && (
-                <Loader2 size={12} className="absolute right-2.5 top-1.5 animate-spin text-slate-400" />
+                <Loader2 size={12} className="absolute right-2 top-2 animate-spin text-[var(--dn-text-muted)]" />
               )}
             </div>
             <select
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="rounded border border-slate-200 bg-white px-1.5 py-1 text-xs font-bold text-slate-600 outline-none cursor-pointer focus:border-indigo-400"
+              className="h-8 cursor-pointer rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-2 text-xs font-medium text-[var(--dn-text-primary)] outline-none focus:border-[var(--dn-brand-primary)]"
             >
               <option value="Viewer">Viewer</option>
               <option value="Editor">Editor</option>
             </select>
           </div>
 
-          {/* Results List */}
           {searchResults.length > 0 && (
-            <div className="max-h-40 overflow-y-auto rounded border border-slate-200 bg-white shadow-sm flex flex-col divide-y divide-slate-100">
-              {searchResults.slice(0, 5).map((user) => (
-                <div key={user.id} className="flex items-center justify-between p-2 hover:bg-slate-50">
-                  <div className="flex items-center gap-2 min-w-0">
+            <div className="flex max-h-40 flex-col divide-y divide-[var(--dn-border-subtle)] overflow-y-auto rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]">
+              {searchResults.slice(0, 5).map((ghUser) => (
+                <div key={ghUser.id} className="flex items-center justify-between p-2 hover:bg-[var(--dn-bg-elevated)]">
+                  <div className="flex min-w-0 items-center gap-2">
                     <img
-                      src={user.avatar_url}
-                      alt={user.login}
-                      className="h-6 w-6 rounded-full object-cover border border-slate-100"
+                      src={ghUser.avatar_url}
+                      alt={ghUser.login}
+                      className="h-6 w-6 rounded-full border border-[var(--dn-border-subtle)] object-cover"
                     />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-slate-800 truncate">@{user.login}</p>
-                    </div>
+                    <p className="truncate font-mono text-[11px] font-medium text-[var(--dn-text-primary)]">
+                      @{ghUser.login}
+                    </p>
                   </div>
                   <button
-                    onClick={() => handleAddMember(user.login)}
-                    disabled={invitingUsername === user.login}
-                    className="flex items-center gap-1 rounded bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[9px] font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+                    type="button"
+                    onClick={() => handleAddMember(ghUser.login)}
+                    disabled={invitingUsername === ghUser.login}
+                    className="flex items-center gap-1 rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--dn-brand-primary-text)] transition-colors hover:bg-[var(--dn-brand-primary)]/20 disabled:opacity-50"
                   >
-                    {invitingUsername === user.login ? (
-                      <Loader2 size={8} className="animate-spin" />
+                    {invitingUsername === ghUser.login ? (
+                      <Loader2 size={10} className="animate-spin" />
                     ) : (
-                      <UserPlus size={8} />
+                      <UserPlus size={10} />
                     )}
                     Add
                   </button>
@@ -229,23 +292,22 @@ export default function TeamMembersCard({
           )}
 
           {searchQuery && !searching && searchResults.length === 0 && (
-            <p className="text-center text-[10px] font-semibold text-slate-400 py-1">
+            <p className="py-1 text-center text-[11px] text-[var(--dn-text-muted)]">
               No matching GitHub users found
             </p>
           )}
         </div>
       )}
 
-      {/* ── Members List ── */}
       {members.length === 0 ? (
-        <p className="text-xs font-semibold text-slate-400 py-2 text-center">
-          No team members added.
+        <p className="py-3 text-center text-xs text-[var(--dn-text-muted)]">
+          No team members added yet.
         </p>
       ) : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col">
           {members.map((member) => (
             <MemberRow
-              key={member._id}
+              key={member._id || member.githubUsername}
               member={member}
               onRoleChange={onRoleChange}
               onRemove={onRemove}
@@ -255,6 +317,6 @@ export default function TeamMembersCard({
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

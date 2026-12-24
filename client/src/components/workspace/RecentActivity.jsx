@@ -1,29 +1,28 @@
+import { History } from 'lucide-react';
 import ActivityItem from './ActivityItem';
 
-/**
- * 🎓 TEACHING MOMENT: RecentActivity.jsx
- *
- * WHY THIS EXISTS:
- * Activity feeds answer "what has changed recently?" — the most-asked question
- * in any team product. GitHub's commit history, Linear's activity log, Notion's
- * page history — all serve this same purpose. It creates transparency and reduces
- * "what are you working on?" sync meetings.
- */
-export default function RecentActivity({ activities }) {
+export default function RecentActivity({ activities = [] }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-      <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-800">Recent Activity</h2>
-        <button className="text-xs font-bold text-primary-600 transition hover:text-primary-700">
-          View All
-        </button>
+    <section
+      aria-labelledby="workspace-activity-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 id="workspace-activity-heading" className="text-sm font-semibold text-[var(--dn-text-primary)]">
+          Workspace Timeline
+        </h2>
+        <History size={14} className="text-[var(--dn-text-muted)]" />
       </div>
 
-      <div className="space-y-5">
-        {activities.map((item) => (
-          <ActivityItem key={item.id} {...item} />
-        ))}
-      </div>
-    </div>
+      {activities.length > 0 ? (
+        <div className="space-y-4">
+          {activities.map((item) => (
+            <ActivityItem key={item.id} {...item} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-[var(--dn-text-muted)]">No activity events recorded yet.</p>
+      )}
+    </section>
   );
 }
