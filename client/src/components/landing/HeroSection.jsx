@@ -2,8 +2,9 @@ import { lazy, Suspense, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, GitBranch, Lock } from 'lucide-react';
 import WorkspacePreview from './WorkspacePreview';
+import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
 gsap.registerPlugin(useGSAP);
@@ -14,33 +15,36 @@ const HEADLINE_WORDS = ['Never', 'lose', 'your'];
 const HEADLINE_ACCENT_WORDS = ['project', 'context.'];
 
 export default function HeroSection({ heroReady = true }) {
+  const { resolvedTheme } = useTheme();
   const heroRef = useRef(null);
+  const stageFrameRef = useRef(null);
   const hasChoreographedRef = useRef(false);
   const prefersReducedMotion = usePrefersReducedMotion();
 
   useGSAP(
     () => {
       const root = heroRef.current;
-      if (!root || !heroReady || prefersReducedMotion || hasChoreographedRef.current) return;
+      if (!root || !heroReady || prefersReducedMotion || hasChoreographedRef.current) return undefined;
       hasChoreographedRef.current = true;
 
       const eyebrow = root.querySelector('[data-hero-el="eyebrow"]');
       const words = root.querySelectorAll('[data-hero-el="word"]');
       const subcopy = root.querySelector('[data-hero-el="subcopy"]');
       const ctas = root.querySelector('[data-hero-el="ctas"]');
-      const preview = root.querySelector('[data-hero-el="preview"]');
+      const stageFrame = stageFrameRef.current;
+      const stageLayers = root.querySelectorAll('[data-center-stage="layer"]');
       const veil = root.querySelector('[data-hero-el="veil"]');
 
-      const tl = gsap.timeline({ defaults: { clearProps: 'transform,opacity' } });
+      const tl = gsap.timeline({ defaults: { clearProps: 'opacity' } });
 
       if (veil) {
-        tl.fromTo(veil, { opacity: 0.4 }, { opacity: 1, duration: 0.7, ease: 'power2.out' }, 0);
+        tl.fromTo(veil, { opacity: 0.35 }, { opacity: 1, duration: 0.75, ease: 'power2.out' }, 0);
       }
 
       if (eyebrow) {
         tl.from(
           eyebrow,
-          { y: 10, opacity: 0, duration: 0.34, ease: 'power3.out' },
+          { y: 10, opacity: 0, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity' },
           0.02
         );
       }
@@ -54,6 +58,7 @@ export default function HeroSection({ heroReady = true }) {
             duration: 0.42,
             stagger: 0.045,
             ease: 'power3.out',
+            clearProps: 'transform,opacity',
           },
           0.08
         );
@@ -62,7 +67,7 @@ export default function HeroSection({ heroReady = true }) {
       if (subcopy) {
         tl.from(
           subcopy,
-          { y: 12, opacity: 0, duration: 0.38, ease: 'power3.out' },
+          { y: 12, opacity: 0, duration: 0.38, ease: 'power3.out', clearProps: 'transform,opacity' },
           0.22
         );
       }
@@ -70,28 +75,105 @@ export default function HeroSection({ heroReady = true }) {
       if (ctas) {
         tl.from(
           ctas,
-          { y: 12, opacity: 0, duration: 0.36, ease: 'power3.out' },
+          { y: 12, opacity: 0, duration: 0.36, ease: 'power3.out', clearProps: 'transform,opacity' },
           0.3
         );
       }
 
-      if (preview) {
-        tl.from(
-          preview,
-          { y: 20, opacity: 0, duration: 0.52, ease: 'power3.out' },
+      // Center Stage product entrance: settles gently from subtle 3D perspective into readable plane
+      if (stageFrame) {
+        tl.fromTo(
+          stageFrame,
+          {
+            y: 28,
+            scale: 0.975,
+            rotationX: 6,
+            opacity: 0,
+            transformPerspective: 1400,
+            transformOrigin: 'center top',
+          },
+          {
+            y: 0,
+            scale: 1,
+            rotationX: 0,
+            opacity: 1,
+            duration: 0.72,
+            ease: 'power3.out',
+          },
           0.34
         );
       }
+
+      if (stageLayers.length > 0) {
+        tl.fromTo(
+          stageLayers,
+          { y: 14, opacity: 0, scale: 0.96 },
+          {
+            y: 0,
+            opacity: 1,
+            scale: 1,
+            duration: 0.48,
+            stagger: 0.09,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+          0.56
+        );
+      }
+
+      // Subtle desktop-only Center Stage pointer tilt (±1.4deg)
+      const isFinePointer =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: fine)').matches &&
+        window.innerWidth >= 1024;
+
+      if (!stageFrame || !isFinePointer) return undefined;
+
+      const rotX = gsap.quickTo(stageFrame, 'rotationX', { duration: 0.45, ease: 'power3.out' });
+      const rotY = gsap.quickTo(stageFrame, 'rotationY', { duration: 0.45, ease: 'power3.out' });
+
+      const onPointerMove = (e) => {
+        const rect = stageFrame.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        rotY(nx * 2.6);
+        rotX(-ny * 2.2);
+      };
+
+      const onPointerLeave = () => {
+        rotX(0);
+        rotY(0);
+      };
+
+      stageFrame.addEventListener('pointermove', onPointerMove, { passive: true });
+      stageFrame.addEventListener('pointerleave', onPointerLeave);
+
+      return () => {
+        stageFrame.removeEventListener('pointermove', onPointerMove);
+        stageFrame.removeEventListener('pointerleave', onPointerLeave);
+      };
     },
     { scope: heroRef, dependencies: [heroReady, prefersReducedMotion] }
   );
+
+  const stageShadowStyle =
+    resolvedTheme === 'light'
+      ? {
+          boxShadow:
+            '0 28px 68px -18px rgba(23, 24, 35, 0.12), 0 8px 24px -8px rgba(103, 65, 217, 0.10)',
+        }
+      : {
+          boxShadow:
+            '0 32px 84px -20px rgba(0, 0, 0, 0.85), 0 0 56px -18px rgba(139, 92, 246, 0.22)',
+        };
 
   return (
     <section
       ref={heroRef}
       className="relative overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] pb-16 pt-12 sm:pb-24 sm:pt-16 lg:pb-28 lg:pt-20"
     >
-      {/* Static CSS Midnight Studio atmospheric backdrop + subtle hairline grid */}
+      {/* Static Midnight Studio CSS fallback aura */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -101,7 +183,7 @@ export default function HeroSection({ heroReady = true }) {
         }}
       />
 
-      {/* Lazy-loaded DarkVeil sculpted violet lighting (desktop + WebGL2 + no reduced motion) */}
+      {/* Lazy-loaded theme-aware background (DarkVeil in dark, Porcelain/Lavender in light) */}
       <div data-hero-el="veil" aria-hidden="true" className="pointer-events-none absolute inset-0">
         <Suspense fallback={null}>
           <HeroDarkVeil paused={!heroReady} />
@@ -109,11 +191,10 @@ export default function HeroSection({ heroReady = true }) {
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Centered Editorial Impact */}
         <div className="mx-auto max-w-3xl text-center">
           <div
             data-hero-el="eyebrow"
-            className="inline-flex items-center gap-2 rounded-[var(--dn-radius-pill)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/90 px-3 py-1 text-[11px] font-medium tracking-[0.03em] text-[var(--dn-text-secondary)] backdrop-blur-sm"
+            className="inline-flex items-center gap-2 rounded-[var(--dn-radius-pill)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/92 px-3 py-1 text-[11px] font-medium tracking-[0.03em] text-[var(--dn-text-secondary)] backdrop-blur-sm"
           >
             <span
               aria-hidden="true"
@@ -124,7 +205,7 @@ export default function HeroSection({ heroReady = true }) {
 
           <h1 className="mt-6 text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[var(--dn-text-primary)] sm:text-6xl lg:text-[4.1rem]">
             {HEADLINE_WORDS.map((word) => (
-              <span key={word} data-hero-el="word" className="inline-block mr-[0.26em]">
+              <span key={word} data-hero-el="word" className="mr-[0.26em] inline-block">
                 {word}
               </span>
             ))}
@@ -151,7 +232,6 @@ export default function HeroSection({ heroReady = true }) {
             workspace.
           </p>
 
-          {/* Refined Primary & Secondary CTAs */}
           <div
             data-hero-el="ctas"
             className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center"
@@ -166,28 +246,53 @@ export default function HeroSection({ heroReady = true }) {
 
             <Link
               to="/login"
-              className="inline-flex h-11 items-center justify-center rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/90 px-6 text-sm font-medium text-[var(--dn-text-primary)] backdrop-blur-sm transition-colors duration-[var(--dn-duration-fast)] hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
+              className="inline-flex h-11 items-center justify-center rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/92 px-6 text-sm font-medium text-[var(--dn-text-primary)] backdrop-blur-sm transition-colors duration-[var(--dn-duration-fast)] hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
             >
               Login
             </Link>
 
             <a
-              href="#workspace-preview"
+              href="#features"
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--dn-radius-lg)] px-3 text-xs font-medium text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
-              <span>Inspect workspace</span>
+              <span>Explore product stage</span>
               <ArrowDown size={13} aria-hidden="true" />
             </a>
           </div>
         </div>
 
-        {/* Interactive Midnight Studio Workspace Showcase */}
+        {/* Center Stage Layered Showcase */}
         <div
           id="workspace-preview"
-          data-hero-el="preview"
-          className="mx-auto mt-12 max-w-5xl sm:mt-14"
+          className="relative mx-auto mt-12 max-w-5xl sm:mt-16"
+          style={{ perspective: '1400px' }}
         >
-          <WorkspacePreview />
+          {/* Floating background/depth badges (desktop only, never covering stage controls) */}
+          <div
+            data-center-stage="layer"
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-4 right-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
+          >
+            <GitBranch size={11} className="text-[var(--dn-brand-primary-text)]" />
+            <span>GitHub Repo Linked · main</span>
+          </div>
+
+          <div
+            data-center-stage="layer"
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-3.5 left-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
+          >
+            <Lock size={11} className="text-[var(--dn-brand-primary-text)]" />
+            <span>AES-256-GCM Secret Masking</span>
+          </div>
+
+          <div
+            ref={stageFrameRef}
+            style={{ ...stageShadowStyle, transformStyle: 'preserve-3d' }}
+            className="rounded-[var(--dn-radius-xl)]"
+          >
+            <WorkspacePreview />
+          </div>
         </div>
       </div>
     </section>
