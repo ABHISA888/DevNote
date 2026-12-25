@@ -1,7 +1,11 @@
 import { Compass, Code2 } from 'lucide-react';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import SplitText from '../reactbits/SplitText';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
 export default function AboutSection() {
+  const prefersReducedMotion = usePrefersReducedMotion();
+
   return (
     <section
       id="about"
@@ -18,7 +22,25 @@ export default function AboutSection() {
             About
           </p>
           <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl">
-            Built for calm engineering focus
+            <span className="sr-only">Built for calm engineering focus</span>
+            {prefersReducedMotion ? (
+              <span aria-hidden="true">Built for calm engineering focus</span>
+            ) : (
+              <SplitText
+                tag="span"
+                text="Built for calm engineering focus"
+                splitType="words"
+                effect="blur"
+                delay={24}
+                duration={0.6}
+                trigger="view"
+                threshold={0.12}
+                rootMargin="0px"
+                textAlign="center"
+                ariaHidden
+                className="block"
+              />
+            )}
           </h2>
           <p className="mt-4 text-base leading-relaxed text-[var(--dn-text-secondary)]">
             DevNote keeps project planning, GitHub context, technical notes, and environment secrets in one coherent workspace.

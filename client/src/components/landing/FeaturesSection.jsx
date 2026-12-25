@@ -15,6 +15,7 @@ import {
 import { Github } from '../common/BrandIcons';
 import WorkspacePreview from './WorkspacePreview';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import SplitText from '../reactbits/SplitText';
 import SpotlightCard from '../reactbits/SpotlightCard';
 import { DN_EASE, DN_SPRING_SNAPPY } from '../motion';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
@@ -110,6 +111,7 @@ const SAMPLE_REPOS = [
 
 export default function FeaturesSection() {
   const sectionRef = useRef(null);
+  const stickyStageRef = useRef(null);
   const manualLockUntilRef = useRef(0);
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -158,6 +160,23 @@ export default function FeaturesSection() {
             },
           });
         });
+
+        if (stickyStageRef.current) {
+          gsap.fromTo(
+            stickyStageRef.current,
+            { y: 14 },
+            {
+              y: -14,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: root,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.45,
+              },
+            }
+          );
+        }
       });
 
       return () => mm.revert();
@@ -181,7 +200,29 @@ export default function FeaturesSection() {
               Scroll Product Tour
             </p>
             <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl">
-              Every engineering artifact in one deliberate place.
+              <span className="sr-only">
+                Every engineering artifact in one deliberate place.
+              </span>
+              {prefersReducedMotion ? (
+                <span aria-hidden="true">
+                  Every engineering artifact in one deliberate place.
+                </span>
+              ) : (
+                <SplitText
+                  tag="span"
+                  text="Every engineering artifact in one deliberate place."
+                  splitType="words"
+                  effect="blur"
+                  delay={24}
+                  duration={0.62}
+                  trigger="view"
+                  threshold={0.12}
+                  rootMargin="0px"
+                  textAlign="left"
+                  ariaHidden
+                  className="block"
+                />
+              )}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[var(--dn-text-secondary)]">
               Scroll through the five core workspace chapters or click any chapter to inspect the
@@ -260,7 +301,15 @@ export default function FeaturesSection() {
 
             {/* Sticky Stage (Desktop) */}
             <div className="hidden lg:sticky lg:top-24 lg:col-span-7 lg:block">
-              <div className="space-y-3">
+              <div ref={stickyStageRef} className="relative space-y-3">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-6 -z-10 rounded-full opacity-55 blur-3xl"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at 50% 45%, rgba(139, 92, 246, 0.12) 0%, rgba(103, 232, 249, 0.04) 48%, transparent 74%)',
+                  }}
+                />
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2 font-mono text-xs">
                     <span className="font-semibold text-[var(--dn-brand-primary-text)]">

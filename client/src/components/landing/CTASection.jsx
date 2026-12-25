@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowRight } from 'lucide-react';
 import AnimatedContent from '../reactbits/AnimatedContent';
@@ -9,16 +10,18 @@ import SpotlightCard from '../reactbits/SpotlightCard';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 export default function CTASection() {
   const { resolvedTheme } = useTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
   const stageRef = useRef(null);
+  const bloomRef = useRef(null);
 
   useGSAP(
     () => {
       const root = stageRef.current;
+      const bloomEl = bloomRef.current;
       if (!root || prefersReducedMotion) return undefined;
 
       const leftGlow = root.querySelector('[data-cta-glow="left"]');
@@ -31,6 +34,23 @@ export default function CTASection() {
       if (rightGlow) {
         tl.to(rightGlow, { x: -42, y: 20, scale: 1.06, duration: 9, ease: 'sine.inOut' }, 0);
       }
+
+      const bloomTween = bloomEl
+        ? gsap.fromTo(
+            bloomEl,
+            { scale: 0.98 },
+            {
+              scale: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: root,
+                start: 'top 88%',
+                end: 'top 42%',
+                scrub: 0.35,
+              },
+            }
+          )
+        : null;
 
       let visible = true;
       const syncRun = () => {
@@ -51,6 +71,8 @@ export default function CTASection() {
       return () => {
         observer?.disconnect();
         document.removeEventListener('visibilitychange', syncRun);
+        bloomTween?.scrollTrigger?.kill();
+        bloomTween?.kill();
         tl.kill();
       };
     },
@@ -64,7 +86,8 @@ export default function CTASection() {
     >
       <div className="mx-auto max-w-7xl">
         <AnimatedContent distance={28} duration={0.65} trigger="scroll">
-          <SpotlightCard
+          <div ref={bloomRef}>
+            <SpotlightCard
             className="relative overflow-hidden border border-[var(--dn-border-default)] px-6 py-14 text-center shadow-[var(--dn-shadow-md)] sm:px-12 sm:py-16"
             intensity={0.22}
             borderGlow={0.45}
@@ -133,6 +156,7 @@ export default function CTASection() {
               </Link>
             </div>
           </SpotlightCard>
+          </div>
         </AnimatedContent>
       </div>
     </section>

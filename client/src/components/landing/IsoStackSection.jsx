@@ -5,6 +5,8 @@ import { useGSAP } from '@gsap/react';
 import { motion, MotionConfig } from 'motion/react';
 import { CheckSquare, FileText, FolderKanban, Key } from 'lucide-react';
 import { Github } from '../common/BrandIcons';
+import AnimatedContent from '../reactbits/AnimatedContent';
+import SplitText from '../reactbits/SplitText';
 import { useTheme } from '../../context/ThemeContext';
 import { DN_EASE } from '../motion';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
@@ -97,6 +99,7 @@ export default function IsoStackSection() {
   const scrollTriggerRef = useRef(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [layerCursor, setLayerCursor] = useState(0);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [spreadProgress, setSpreadProgress] = useState(1);
 
@@ -146,21 +149,26 @@ export default function IsoStackSection() {
               setSceneIndex(0);
               setSpreadProgress(0.25 + (t / 0.35) * 0.4);
               setActiveIndex(0);
+              setLayerCursor(0);
             } else if (t < INTRO_DURATION) {
               setSceneIndex(1);
               setSpreadProgress(0.65 + ((t - 0.35) / (INTRO_DURATION - 0.35)) * 0.35);
               setActiveIndex(0);
+              setLayerCursor(0);
             } else if (t < layersEnd) {
               setSceneIndex(2);
               setSpreadProgress(1);
-              const idx = Math.min(
+              const rawCursor = Math.min(
                 ISO_LAYERS.length - 1,
-                Math.max(0, Math.floor((t - INTRO_DURATION) / LAYER_STEP_DURATION))
+                Math.max(0, (t - INTRO_DURATION) / LAYER_STEP_DURATION)
               );
+              const idx = Math.min(ISO_LAYERS.length - 1, Math.max(0, Math.floor(rawCursor)));
               setActiveIndex(idx);
+              setLayerCursor(rawCursor);
             } else {
               setSceneIndex(3);
               setActiveIndex(ISO_LAYERS.length - 1);
+              setLayerCursor(ISO_LAYERS.length - 1);
               const convergeT = (t - layersEnd) / CONVERGE_DURATION;
               setSpreadProgress(1 - convergeT * 0.55);
             }
@@ -186,6 +194,7 @@ export default function IsoStackSection() {
     (index) => {
       const clamped = Math.min(ISO_LAYERS.length - 1, Math.max(0, index));
       setActiveIndex(clamped);
+      setLayerCursor(clamped);
 
       const st = scrollTriggerRef.current;
       if (st && typeof window !== 'undefined' && window.innerWidth >= 1024 && !prefersReducedMotion) {
@@ -245,7 +254,25 @@ export default function IsoStackSection() {
                 id="iso-stack-heading"
                 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-3xl lg:text-4xl"
               >
-                Every layer of DevNote, rendered in context.
+                <span className="sr-only">Every layer of DevNote, rendered in context.</span>
+                {prefersReducedMotion ? (
+                  <span aria-hidden="true">Every layer of DevNote, rendered in context.</span>
+                ) : (
+                  <SplitText
+                    tag="span"
+                    text="Every layer of DevNote, rendered in context."
+                    splitType="words"
+                    effect="blur"
+                    delay={26}
+                    duration={0.62}
+                    trigger="view"
+                    threshold={0.12}
+                    rootMargin="0px"
+                    textAlign="left"
+                    ariaHidden
+                    className="block"
+                  />
+                )}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[var(--dn-text-secondary)]">
                 Move through the five core DevNote modules—Project Studio, GitHub Sync, Task Boards, Markdown Notes, and Encrypted Env Vault.
@@ -373,28 +400,29 @@ export default function IsoStackSection() {
                 >
                   {ISO_LAYERS.map((layer, index) => {
                     const isActive = index === activeIndex;
-                    const relOffset = index - activeIndex;
+                    const continuousRel = index - layerCursor;
+                    const relOffset = Math.abs(continuousRel);
                     const spreadUnit = 34 * spreadProgress;
 
-                    const translateX = isActive ? -6 : relOffset * (18 * spreadProgress);
-                    const translateY = isActive ? 0 : relOffset * spreadUnit;
-                    const translateZ = isActive ? 56 : -Math.abs(relOffset) * (36 * spreadProgress);
+                    const translateX = isActive ? -6 : continuousRel * (18 * spreadProgress);
+                    const translateY = isActive ? 0 : continuousRel * spreadUnit;
+                    const translateZ = isActive ? 56 : -relOffset * (36 * spreadProgress);
                     const rotateX = isActive ? 5 : 18;
                     const rotateY = isActive ? -8 : -20;
                     const rotateZ = isActive ? 0.5 : 2.5;
-                    const scale = isActive ? 1 : Math.max(0.76, 0.88 - Math.abs(relOffset) * 0.04);
+                    const scale = isActive ? 1 : Math.max(0.76, 0.88 - relOffset * 0.04);
                     const opacity =
                       sceneIndex === 0 && !isActive
                         ? 0.88
                         : isActive
                         ? 1
-                        : Math.max(0.34, 0.84 - Math.abs(relOffset) * 0.16);
+                        : Math.max(0.34, 0.84 - relOffset * 0.16);
 
                     return (
                       <div
                         key={layer.id}
                         style={{
-                          zIndex: isActive ? 40 : 20 - Math.abs(relOffset),
+                          zIndex: isActive ? 40 : 20 - Math.round(relOffset),
                           transformStyle: 'preserve-3d',
                         }}
                         className="pointer-events-none absolute inset-0 flex items-center justify-center"
@@ -446,7 +474,13 @@ export default function IsoStackSection() {
           </div>
 
           {/* Mobile Vertical Layered Presentation (< 768px) — All 5 layers stacked clearly for touch scroll */}
-          <div className="mt-8 space-y-4 md:hidden">
+          <AnimatedContent
+            distance={18}
+            duration={0.48}
+            stagger={0.08}
+            trigger="scroll"
+            className="mt-8 space-y-4 md:hidden"
+          >
             {ISO_LAYERS.map((layer) => {
               const Icon = layer.icon;
               return (
@@ -486,7 +520,7 @@ export default function IsoStackSection() {
                 </article>
               );
             })}
-          </div>
+          </AnimatedContent>
         </div>
       </section>
     </MotionConfig>

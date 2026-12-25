@@ -1,13 +1,18 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { Mail } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import { Github } from '../common/BrandIcons';
 import { DevNoteLogo } from '../brand';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import Magnet from '../reactbits/Magnet';
 import VariableProximity from '../reactbits/VariableProximity';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 import { DN_EASE } from '../motion';
+
+gsap.registerPlugin(useGSAP);
 
 const columns = [
   {
@@ -47,6 +52,47 @@ export default function Footer() {
   const wordmarkStageRef = useRef(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const [spotlight, setSpotlight] = useState({ x: 50, y: 50, active: false });
+
+  useGSAP(
+    () => {
+      const stage = wordmarkStageRef.current;
+      if (!stage || prefersReducedMotion) return undefined;
+
+      const glowA = stage.querySelector('[data-footer-glow="a"]');
+      const glowB = stage.querySelector('[data-footer-glow="b"]');
+      const tl = gsap.timeline({ repeat: -1, yoyo: true });
+
+      if (glowA) {
+        tl.to(glowA, { x: 54, y: -14, scale: 1.07, duration: 8.5, ease: 'sine.inOut' }, 0);
+      }
+      if (glowB) {
+        tl.to(glowB, { x: -48, y: 12, scale: 1.06, duration: 10, ease: 'sine.inOut' }, 0);
+      }
+
+      let inView = false;
+      const syncRun = () => {
+        if (document.hidden || !inView) tl.pause();
+        else tl.resume();
+      };
+      const observer =
+        typeof IntersectionObserver !== 'undefined'
+          ? new IntersectionObserver((entries) => {
+              inView = entries.some((entry) => entry.isIntersecting);
+              syncRun();
+            })
+          : null;
+      observer?.observe(stage);
+      document.addEventListener('visibilitychange', syncRun);
+      syncRun();
+
+      return () => {
+        observer?.disconnect();
+        document.removeEventListener('visibilitychange', syncRun);
+        tl.kill();
+      };
+    },
+    { scope: wordmarkStageRef, dependencies: [prefersReducedMotion] }
+  );
 
   const handlePointerMove = (e) => {
     if (prefersReducedMotion || e.pointerType === 'touch') return;
@@ -142,13 +188,23 @@ export default function Footer() {
             onPointerLeave={handlePointerLeave}
             className="relative mt-10 overflow-hidden border-t border-[var(--dn-border-subtle)] py-8 text-center sm:py-10"
           >
-            {/* Localized cursor-following spotlight & ambient lighting */}
+            {/* Localized cursor-following spotlight & animated ambient lighting */}
             <div
+              data-footer-glow="a"
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-12 bottom-0 h-28 rounded-full blur-3xl"
+              className="pointer-events-none absolute -bottom-6 left-[18%] h-32 w-80 rounded-full blur-3xl"
               style={{
                 background:
-                  'radial-gradient(ellipse at center, rgba(139, 92, 246, 0.14) 0%, rgba(103, 232, 249, 0.05) 48%, transparent 76%)',
+                  'radial-gradient(ellipse at center, rgba(139, 92, 246, 0.16) 0%, transparent 72%)',
+              }}
+            />
+            <div
+              data-footer-glow="b"
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-6 right-[18%] h-32 w-80 rounded-full blur-3xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(103, 232, 249, 0.09) 0%, transparent 72%)',
               }}
             />
             <div
@@ -172,29 +228,37 @@ export default function Footer() {
               }}
             />
 
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.35 }}
-              transition={{ duration: 0.55, ease: DN_EASE }}
-              className="relative z-10 select-none"
+            <Magnet
+              padding={64}
+              magnetStrength={14}
+              maxOffset={6}
+              disabled={prefersReducedMotion}
+              wrapperClassName="relative z-10 w-full"
             >
-              <VariableProximity
-                label="DevNote"
-                containerRef={wordmarkStageRef}
-                fromFontVariationSettings="'wght' 420, 'opsz' 36"
-                toFontVariationSettings="'wght' 900, 'opsz' 144"
-                radius={160}
-                falloff="gaussian"
-                smoothing={0.22}
-                scale={1.06}
-                lift={0.055}
-                fromColor="var(--dn-text-primary)"
-                toColor="var(--dn-brand-primary-text)"
-                disabled={prefersReducedMotion}
-                className="text-[clamp(4.25rem,17vw,13.5rem)] leading-[0.88] tracking-[-0.045em]"
-              />
-            </motion.div>
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.35 }}
+                transition={{ duration: 0.55, ease: DN_EASE }}
+                className="select-none"
+              >
+                <VariableProximity
+                  label="DevNote"
+                  containerRef={wordmarkStageRef}
+                  fromFontVariationSettings="'wght' 420, 'opsz' 36"
+                  toFontVariationSettings="'wght' 900, 'opsz' 144"
+                  radius={160}
+                  falloff="gaussian"
+                  smoothing={0.22}
+                  scale={1.06}
+                  lift={0.055}
+                  fromColor="var(--dn-text-primary)"
+                  toColor="var(--dn-brand-primary-text)"
+                  disabled={prefersReducedMotion}
+                  className="text-[clamp(4.25rem,17vw,13.5rem)] leading-[0.88] tracking-[-0.045em]"
+                />
+              </motion.div>
+            </Magnet>
           </div>
 
           <div className="border-t border-[var(--dn-border-subtle)] pt-6 text-center">

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { motion } from 'motion/react';
 import { ArrowDown, ArrowRight, GitBranch, Lock, Pause, Play } from 'lucide-react';
@@ -9,13 +10,14 @@ import WorkspacePreview from './WorkspacePreview';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const HeroDarkVeil = lazy(() => import('./HeroDarkVeil'));
 
 export default function HeroSection({ heroReady = true }) {
   const { resolvedTheme } = useTheme();
   const heroRef = useRef(null);
+  const parallaxStageRef = useRef(null);
   const stageFrameRef = useRef(null);
   const hasChoreographedRef = useRef(false);
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -134,6 +136,42 @@ export default function HeroSection({ heroReady = true }) {
     { scope: heroRef, dependencies: [heroReady, prefersReducedMotion] }
   );
 
+  // Reversible scroll-linked stage parallax on desktop (separate node from tilt target)
+  useGSAP(
+    () => {
+      const root = heroRef.current;
+      const parallaxEl = parallaxStageRef.current;
+      if (!root || !parallaxEl || prefersReducedMotion) return undefined;
+
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px)', () => {
+        const badgeTop = root.querySelector('[data-hero-parallax="top"]');
+        const badgeBottom = root.querySelector('[data-hero-parallax="bottom"]');
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: root,
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 0.45,
+          },
+        });
+
+        tl.to(parallaxEl, { y: -26, scale: 0.985, ease: 'none' }, 0);
+        if (badgeTop) tl.to(badgeTop, { y: -14, ease: 'none' }, 0);
+        if (badgeBottom) tl.to(badgeBottom, { y: 12, ease: 'none' }, 0);
+
+        return () => {
+          tl.scrollTrigger?.kill();
+          tl.kill();
+        };
+      });
+
+      return () => mm.revert();
+    },
+    { scope: heroRef, dependencies: [prefersReducedMotion] }
+  );
+
   const stageShadowStyle =
     resolvedTheme === 'light'
       ? {
@@ -229,35 +267,39 @@ export default function HeroSection({ heroReady = true }) {
         </div>
 
         {/* Center Stage Layered Showcase */}
-        <div
-          id="workspace-preview"
-          className="relative mx-auto mt-12 max-w-5xl sm:mt-14"
-          style={{ perspective: '1400px' }}
-        >
+        <div ref={parallaxStageRef}>
           <div
-            data-center-stage="layer"
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-4 right-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
+            id="workspace-preview"
+            className="relative mx-auto mt-12 max-w-5xl sm:mt-14"
+            style={{ perspective: '1400px' }}
           >
-            <GitBranch size={11} className="text-[var(--dn-brand-primary-text)]" />
-            <span>GitHub Repo Linked · main</span>
-          </div>
+            <div
+              data-center-stage="layer"
+              data-hero-parallax="top"
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-4 right-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
+            >
+              <GitBranch size={11} className="text-[var(--dn-brand-primary-text)]" />
+              <span>GitHub Repo Linked · main</span>
+            </div>
 
-          <div
-            data-center-stage="layer"
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-3.5 left-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
-          >
-            <Lock size={11} className="text-[var(--dn-brand-primary-text)]" />
-            <span>AES-256-GCM Secret Masking</span>
-          </div>
+            <div
+              data-center-stage="layer"
+              data-hero-parallax="bottom"
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-3.5 left-6 z-20 hidden items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]/95 px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-text-secondary)] shadow-[var(--dn-shadow-sm)] backdrop-blur-sm lg:inline-flex"
+            >
+              <Lock size={11} className="text-[var(--dn-brand-primary-text)]" />
+              <span>AES-256-GCM Secret Masking</span>
+            </div>
 
-          <div
-            ref={stageFrameRef}
-            style={{ ...stageShadowStyle, transformStyle: 'preserve-3d' }}
-            className="rounded-[var(--dn-radius-xl)]"
-          >
-            <WorkspacePreview />
+            <div
+              ref={stageFrameRef}
+              style={{ ...stageShadowStyle, transformStyle: 'preserve-3d' }}
+              className="rounded-[var(--dn-radius-xl)]"
+            >
+              <WorkspacePreview />
+            </div>
           </div>
         </div>
       </div>

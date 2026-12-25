@@ -6,6 +6,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { CheckSquare, FileText, FolderPlus, Key } from 'lucide-react';
 import { Github } from '../common/BrandIcons';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import SplitText from '../reactbits/SplitText';
 import { DN_EASE, DN_SPRING_SNAPPY } from '../motion';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
@@ -72,8 +73,14 @@ const WORKFLOW_STEPS = [
 export default function WorkflowSection() {
   const sectionRef = useRef(null);
   const connectorRef = useRef(null);
+  const manualLockUntilRef = useRef(0);
   const prefersReducedMotion = usePrefersReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const selectStepManually = (index) => {
+    manualLockUntilRef.current = Date.now() + 2500;
+    setActiveIndex(index);
+  };
 
   useGSAP(
     () => {
@@ -88,9 +95,22 @@ export default function WorkflowSection() {
           ease: 'none',
           scrollTrigger: {
             trigger: sectionRef.current,
-            start: 'top 78%',
-            end: 'top 42%',
+            start: 'top 76%',
+            end: 'top 34%',
             scrub: 0.35,
+            onUpdate: (self) => {
+              if (
+                typeof window !== 'undefined' &&
+                window.innerWidth >= 1024 &&
+                Date.now() > manualLockUntilRef.current
+              ) {
+                const idx = Math.min(
+                  WORKFLOW_STEPS.length - 1,
+                  Math.max(0, Math.floor(self.progress * WORKFLOW_STEPS.length))
+                );
+                setActiveIndex(idx);
+              }
+            },
           },
         }
       );
@@ -124,7 +144,25 @@ export default function WorkflowSection() {
               Connected Workflow
             </p>
             <h2 className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl">
-              How DevNote fits your engineering loop
+              <span className="sr-only">How DevNote fits your engineering loop</span>
+              {prefersReducedMotion ? (
+                <span aria-hidden="true">How DevNote fits your engineering loop</span>
+              ) : (
+                <SplitText
+                  tag="span"
+                  text="How DevNote fits your engineering loop"
+                  splitType="words"
+                  effect="blur"
+                  delay={24}
+                  duration={0.62}
+                  trigger="view"
+                  threshold={0.12}
+                  rootMargin="0px"
+                  textAlign="center"
+                  ariaHidden
+                  className="block"
+                />
+              )}
             </h2>
             <p className="mt-4 text-base leading-relaxed text-[var(--dn-text-secondary)]">
               Select any stage below to follow how code context, team roles, tasks, and environment configuration stay connected.
@@ -151,7 +189,7 @@ export default function WorkflowSection() {
                   <button
                     key={step.id}
                     type="button"
-                    onClick={() => setActiveIndex(index)}
+                    onClick={() => selectStepManually(index)}
                     aria-pressed={isSelected}
                     className={`relative rounded-[var(--dn-radius-xl)] border p-5 text-left transition-all duration-[var(--dn-duration-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
                       isSelected
