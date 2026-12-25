@@ -5,6 +5,7 @@ import { useGSAP } from '@gsap/react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import { DevNoteLogo } from '../brand';
+import Magnet from '../reactbits/Magnet';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 import { DN_EASE, DN_SPRING_SNAPPY, dropdownVariants } from '../motion';
@@ -87,20 +88,20 @@ export default function Navbar({ heroReady = true }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* Borderless minimal editorial navbar blending over Hero at rest and adopting a clean translucent surface on scroll */}
       <header
         ref={navRef}
-        className={`sticky top-0 z-40 transition-colors duration-[var(--dn-duration-base)] ${
-          isScrolled
-            ? 'bg-[var(--dn-bg-canvas)]/82 shadow-[0_1px_0_0_var(--dn-border-subtle)] backdrop-blur-md'
-            : 'bg-transparent'
+        className={`pointer-events-none fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
+          isScrolled ? 'px-3 pt-2.5 sm:px-6' : 'px-0 pt-0'
         }`}
       >
         <nav
-          className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
+          className={`pointer-events-auto mx-auto flex items-center justify-between transition-all duration-300 ${
+            isScrolled
+              ? 'h-14 max-w-6xl rounded-2xl border border-[var(--dn-border-subtle)]/85 bg-[var(--dn-bg-canvas)]/82 px-4 shadow-[0_14px_38px_-14px_rgba(0,0,0,0.42)] backdrop-blur-xl sm:px-6'
+              : 'h-16 max-w-7xl border border-transparent bg-transparent px-4 sm:px-6 lg:px-8'
+          }`}
           aria-label="Main navigation"
         >
-          {/* Left: Brand Lockup */}
           <Link
             to="/"
             className="inline-flex items-center rounded-[var(--dn-radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
@@ -109,7 +110,6 @@ export default function Navbar({ heroReady = true }) {
             <DevNoteLogo size="sm" animated={false} />
           </Link>
 
-          {/* Center: Clean unboxed text links with animated underline */}
           <ul className="hidden items-center gap-6 lg:flex" role="list">
             {navLinks.map((link) => {
               const isActive = activeSection === link.id && isScrolled;
@@ -118,7 +118,7 @@ export default function Navbar({ heroReady = true }) {
                   <a
                     href={link.href}
                     onClick={() => setActiveSection(link.id)}
-                    className={`relative py-1 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-[var(--dn-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                    className={`relative whitespace-nowrap py-1 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-[var(--dn-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
                       isActive
                         ? 'text-[var(--dn-text-primary)]'
                         : 'text-[var(--dn-text-secondary)] hover:text-[var(--dn-text-primary)]'
@@ -139,7 +139,6 @@ export default function Navbar({ heroReady = true }) {
             })}
           </ul>
 
-          {/* Right: Borderless theme switcher, Login link & primary action */}
           <div className="hidden items-center gap-4 lg:flex">
             <button
               type="button"
@@ -179,20 +178,21 @@ export default function Navbar({ heroReady = true }) {
 
             <Link
               to="/login"
-              className="text-[13px] font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="whitespace-nowrap text-[13px] font-medium text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               Login
             </Link>
 
-            <Link
-              to="/signup"
-              className="whitespace-nowrap rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-1.5 text-[13px] font-medium text-[var(--dn-brand-primary-fg)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
-            >
-              Get Started
-            </Link>
+            <Magnet padding={24} magnetStrength={5} maxOffset={3} disabled={prefersReducedMotion}>
+              <Link
+                to="/signup"
+                className="inline-flex whitespace-nowrap rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-4 py-1.5 text-[13px] font-medium text-[var(--dn-brand-primary-fg)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dn-bg-canvas)]"
+              >
+                Get Started
+              </Link>
+            </Magnet>
           </div>
 
-          {/* Mobile Controls */}
           <div className="flex items-center gap-1.5 lg:hidden">
             <button
               type="button"
@@ -220,7 +220,6 @@ export default function Navbar({ heroReady = true }) {
           </div>
         </nav>
 
-        {/* Responsive Mobile Menu */}
         <AnimatePresence>
           {mobileOpen && (
             <motion.div
@@ -229,7 +228,7 @@ export default function Navbar({ heroReady = true }) {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="bg-[var(--dn-bg-canvas)]/96 px-4 pb-5 pt-2 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden"
+              className="pointer-events-auto mx-auto mt-2 max-w-6xl rounded-2xl border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/96 px-4 pb-5 pt-2 shadow-[0_16px_36px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:hidden"
             >
               <ul className="space-y-1" role="list">
                 {navLinks.map((link) => (

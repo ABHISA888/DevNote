@@ -5,7 +5,7 @@ export default function AboutSection() {
   return (
     <section
       id="about"
-      className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-20 sm:py-24"
+      className="scroll-mt-16 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <AnimatedContent
@@ -30,7 +30,7 @@ export default function AboutSection() {
           delay={0.08}
           duration={0.6}
           trigger="scroll"
-          className="mx-auto mt-12 max-w-3xl rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-8 shadow-[var(--dn-shadow-xs)] sm:p-10"
+          className="mx-auto mt-10 max-w-3xl rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-8 shadow-[var(--dn-shadow-xs)] sm:p-10"
         >
           <p className="text-center text-sm leading-relaxed text-[var(--dn-text-secondary)]">
             DevNote was engineered to reduce context switching across day-to-day software development—combining project structure, repository visibility, task ownership, Markdown notes, and encrypted environment variables.

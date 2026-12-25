@@ -18,6 +18,7 @@ const columns = [
       { label: 'Workflow', href: '#workflow' },
       { label: 'Security', href: '#environment' },
       { label: 'Pricing', href: '#pricing' },
+      { label: 'FAQ', href: '#faq' },
       { label: 'About', href: '#about' },
     ],
   },
@@ -63,7 +64,7 @@ export default function Footer() {
   return (
     <MotionConfig reducedMotion="user">
       <footer className="border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]">
-        <div className="mx-auto max-w-7xl px-4 pt-14 pb-8 sm:px-6 lg:px-8 lg:pt-16">
+        <div className="mx-auto max-w-7xl px-4 pb-8 pt-12 sm:px-6 lg:px-8 lg:pt-14">
           <AnimatedContent
             distance={18}
             duration={0.5}
@@ -139,15 +140,23 @@ export default function Footer() {
             ref={wordmarkStageRef}
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
-            className="relative mt-14 overflow-hidden border-t border-[var(--dn-border-subtle)] py-10 text-center sm:py-14"
+            className="relative mt-10 overflow-hidden border-t border-[var(--dn-border-subtle)] py-8 text-center sm:py-10"
           >
-            {/* Localized cursor-following spotlight & architectural grid */}
+            {/* Localized cursor-following spotlight & ambient lighting */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-12 bottom-0 h-28 rounded-full blur-3xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(139, 92, 246, 0.14) 0%, rgba(103, 232, 249, 0.05) 48%, transparent 76%)',
+              }}
+            />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-500"
               style={{
                 opacity: spotlight.active && !prefersReducedMotion ? 1 : 0,
-                background: `radial-gradient(360px circle at ${spotlight.x}% ${spotlight.y}%, rgba(139, 92, 246, 0.16) 0%, rgba(103, 65, 217, 0.06) 45%, transparent 72%)`,
+                background: `radial-gradient(360px circle at ${spotlight.x}% ${spotlight.y}%, rgba(139, 92, 246, 0.18) 0%, rgba(103, 232, 249, 0.07) 45%, transparent 72%)`,
               }}
             />
             <div

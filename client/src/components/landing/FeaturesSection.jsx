@@ -173,7 +173,7 @@ export default function FeaturesSection() {
       <section
         ref={sectionRef}
         id="features"
-        className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-20 sm:py-24"
+        className="scroll-mt-16 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-16 sm:py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <AnimatedContent distance={24} duration={0.6} trigger="scroll" className="max-w-2xl">
@@ -190,7 +190,7 @@ export default function FeaturesSection() {
           </AnimatedContent>
 
           {/* Desktop 12-Col Scroll Storytelling + Sticky Center Stage */}
-          <div className="mt-14 grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="mt-10 grid items-start gap-8 lg:mt-12 lg:grid-cols-12 lg:gap-10">
             {/* Chapters List */}
             <div className="space-y-3.5 lg:col-span-5">
               {STORY_CHAPTERS.map((chapter) => {
@@ -297,7 +297,7 @@ export default function FeaturesSection() {
           </div>
 
           {/* Asymmetric Interactive Bento Demonstrations */}
-          <div className="mt-20 border-t border-[var(--dn-border-subtle)] pt-16">
+          <div className="mt-14 border-t border-[var(--dn-border-subtle)] pt-12">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">

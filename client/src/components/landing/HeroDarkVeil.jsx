@@ -1,20 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
-import DarkVeil from '../reactbits/DarkVeil';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
 gsap.registerPlugin(useGSAP);
 
+const DarkVeil = lazy(() => import('../reactbits/DarkVeil'));
+const ParticleRays = lazy(() => import('../reactbits/ParticleRays'));
+
+function getDeviceTier() {
+  if (typeof window === 'undefined') return 'desktop';
+  if (window.innerWidth < 768) return 'mobile';
+  if (window.innerWidth < 1024) return 'tablet';
+  return 'desktop';
+}
+
 function detectWebGL2Support() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (window.innerWidth < 768) return false;
   if (typeof navigator !== 'undefined') {
-    if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2) {
+    if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 1) {
       return false;
     }
-    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2) {
+    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 1) {
       return false;
     }
   }
@@ -28,7 +36,7 @@ function detectWebGL2Support() {
 
 /**
  * LightPorcelainBackdrop — Localized light-mode atmosphere inside HeroSection.
- * Uses smooth continuous lavender/neutral radial drift with GSAP + IntersectionObserver.
+ * Serves both desktop light mode and CSS fallback when WebGL2 is unavailable.
  */
 function LightPorcelainBackdrop({ paused, reducedMotion }) {
   const stageRef = useRef(null);
@@ -139,8 +147,8 @@ function LightPorcelainBackdrop({ paused, reducedMotion }) {
 }
 
 /**
- * DarkDriftFallback — Lightweight ambient violet motion inside HeroSection
- * when WebGL2 is unavailable (mobile / low-spec devices) or context is lost.
+ * DarkDriftFallback — Lightweight ambient violet & subtle cyan CSS backdrop
+ * used immediately on first paint and as fallback if WebGL2 fails or context drops.
  */
 function DarkDriftFallback({ paused, reducedMotion }) {
   const stageRef = useRef(null);
@@ -202,7 +210,7 @@ function DarkDriftFallback({ paused, reducedMotion }) {
         className="absolute bottom-[-8%] left-[18%] h-[320px] w-[500px] rounded-full blur-3xl"
         style={{
           background:
-            'radial-gradient(circle, rgba(124, 58, 237, 0.16) 0%, rgba(185, 164, 255, 0.06) 55%, transparent 80%)',
+            'radial-gradient(circle, rgba(124, 58, 237, 0.16) 0%, rgba(103, 232, 249, 0.08) 55%, transparent 80%)',
         }}
       />
       <div
@@ -220,62 +228,109 @@ function DarkDriftFallback({ paused, reducedMotion }) {
 }
 
 /**
- * HeroDarkVeil — Scoped strictly inside HeroSection (`absolute inset-0`).
- * Does NOT cover lower landing sections; preserves independent section surfaces.
+ * HeroDarkVeil — Adaptive Hero-scoped atmospheric background orchestrator.
+ * - Mobile (< 768px): ParticleRays (~3,800 particles) in dark/light themes, lower GPU cap.
+ * - Tablet (768px–1023px): ParticleRays (~5,800 particles) balanced across dark/light themes.
+ * - Desktop (>= 1024px): Preserves DarkVeil in dark mode & LightPorcelainBackdrop in light mode.
+ * - Strictly 1 WebGL2 canvas max; falls back smoothly to CSS gradients on reduced motion or failure.
  */
 export default function HeroDarkVeil({ paused = false }) {
   const { resolvedTheme } = useTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
+  const [tier, setTier] = useState(getDeviceTier);
   const [canUseWebGL, setCanUseWebGL] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
-    if (prefersReducedMotion || resolvedTheme === 'light') {
+    const handleResize = () => {
+      const next = getDeviceTier();
+      setTier((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
       setCanUseWebGL(false);
       return undefined;
     }
+    setCanUseWebGL(detectWebGL2Support());
+    return undefined;
+  }, [prefersReducedMotion]);
 
-    const evaluateSupport = () => {
-      setCanUseWebGL(detectWebGL2Support());
-    };
-    evaluateSupport();
+  const handleContextLost = useCallback(() => {
+    setContextLost(true);
+  }, []);
 
-    window.addEventListener('resize', evaluateSupport, { passive: true });
-    return () => window.removeEventListener('resize', evaluateSupport);
-  }, [prefersReducedMotion, resolvedTheme]);
+  const isLight = resolvedTheme === 'light';
+  const webglReady = canUseWebGL && !prefersReducedMotion && !contextLost;
+  const useParticleRays = webglReady && tier !== 'desktop';
+  const useDesktopDarkVeil = webglReady && tier === 'desktop' && !isLight;
+  const cssFallbackPaused = paused || useParticleRays || useDesktopDarkVeil;
 
-  if (resolvedTheme === 'light') {
-    return <LightPorcelainBackdrop paused={paused} reducedMotion={prefersReducedMotion} />;
-  }
+  const isMobile = tier === 'mobile';
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <DarkDriftFallback
-        paused={paused || (canUseWebGL && !contextLost)}
-        reducedMotion={prefersReducedMotion}
-      />
-      {canUseWebGL && !prefersReducedMotion && !contextLost && (
-        <DarkVeil
-          color="#7c3aed"
-          lightMode={false}
-          speed={0.58}
-          scale={1.12}
-          flow={1.15}
-          warp={0.12}
-          brightness={0.66}
-          sheen={0.28}
-          glow={0.42}
-          grain={0.02}
-          quality={0.48}
-          fade={0.32}
-          opacity={0.8}
-          mouseInteraction
-          mouseStrength={0.65}
-          paused={paused}
-          onContextLost={() => setContextLost(true)}
-          className="pointer-events-none"
-        />
+      {isLight ? (
+        <LightPorcelainBackdrop paused={cssFallbackPaused} reducedMotion={prefersReducedMotion} />
+      ) : (
+        <DarkDriftFallback paused={cssFallbackPaused} reducedMotion={prefersReducedMotion} />
       )}
+
+      <Suspense fallback={null}>
+        {useParticleRays && (
+          <div className={`pointer-events-none absolute inset-0 ${isLight ? 'opacity-75' : 'opacity-95'}`}>
+            <ParticleRays
+              color={isLight ? '#7C3AED' : '#8B5CF6'}
+              particleColor={isLight ? '#60A5FA' : '#67E8F9'}
+              lightMode={isLight}
+              intensity={isLight ? (isMobile ? 0.32 : 0.36) : isMobile ? 0.85 : 0.96}
+              spread={isMobile ? 0.95 : 1.05}
+              length={1.08}
+              originX={0.5}
+              angle={0}
+              rayCount={isMobile ? 9 : 11}
+              particleCount={isMobile ? 3800 : 5800}
+              particleSize={isMobile ? 0.9 : 1.0}
+              speed={isMobile ? 0.85 : 0.95}
+              sparkle={isMobile ? 0.9 : 1.05}
+              hoverRadius={0.18}
+              rippleStrength={1.0}
+              rippleSpeed={1.05}
+              intro
+              introDuration={1.4}
+              maxPixels={isMobile ? 1050000 : 1650000}
+              paused={paused}
+              onContextLost={handleContextLost}
+            />
+          </div>
+        )}
+
+        {useDesktopDarkVeil && (
+          <DarkVeil
+            color="#7c3aed"
+            lightMode={false}
+            speed={0.58}
+            scale={1.12}
+            flow={1.15}
+            warp={0.12}
+            brightness={0.66}
+            sheen={0.28}
+            glow={0.42}
+            grain={0.02}
+            quality={0.48}
+            fade={0.32}
+            opacity={0.8}
+            mouseInteraction
+            mouseStrength={0.65}
+            paused={paused}
+            onContextLost={handleContextLost}
+            className="pointer-events-none"
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

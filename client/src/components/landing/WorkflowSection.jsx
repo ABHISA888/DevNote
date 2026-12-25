@@ -3,7 +3,8 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { CheckSquare, FolderGit2, Key, Shield } from 'lucide-react';
+import { CheckSquare, FileText, FolderPlus, Key } from 'lucide-react';
+import { Github } from '../common/BrandIcons';
 import AnimatedContent from '../reactbits/AnimatedContent';
 import { DN_EASE, DN_SPRING_SNAPPY } from '../motion';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
@@ -14,46 +15,57 @@ const WORKFLOW_STEPS = [
   {
     id: 'create',
     number: '01',
-    title: 'Create or Import Project',
+    title: 'Create Project',
     description:
-      'Start a workspace from scratch or import a GitHub repository URL to pull README documentation, stack details, and repository metadata.',
-    icon: FolderGit2,
-    artifactLabel: 'Repository Intake',
-    artifactTitle: 'ABHISA888/DevNote -> Workspace Initialized',
-    artifactMeta: 'Populates README.md, tech stack chips, branches, and repository contributors.',
+      'Initialize a structured workspace with category, deadline, status, tech stack, and Owner/Editor/Viewer roles.',
+    icon: FolderPlus,
+    artifactLabel: 'Workspace Setup',
+    artifactTitle: 'Project Created · Role Controls Active',
+    artifactMeta: 'Server-enforced membership separates Owner controls from Editor and Viewer access.',
   },
   {
-    id: 'organize',
+    id: 'github',
     number: '02',
-    title: 'Organize Context & Roles',
+    title: 'Connect GitHub',
     description:
-      'Invite collaborators via Owner-managed workspace links and assign explicit Owner, Editor, or Viewer permissions.',
-    icon: Shield,
-    artifactLabel: 'Access Governance',
-    artifactTitle: 'Owner > Editor > Viewer Role Matrix',
-    artifactMeta: 'Server-enforced membership checks isolate every private project, task, note, and secret.',
+      'Link a GitHub repository URL to pull live README documentation, commit history, branches, releases, and stack context.',
+    icon: Github,
+    artifactLabel: 'Repository Sync',
+    artifactTitle: 'ABHISA888/DevNote -> Metadata Linked',
+    artifactMeta: 'Sanitized README.md, primary language, and commit activity stay right inside the workspace.',
   },
   {
-    id: 'execute',
+    id: 'tasks',
     number: '03',
-    title: 'Manage Tasks & Notes',
+    title: 'Manage Tasks',
     description:
-      'Track Todo, In Progress, Review, and Completed tasks with multiple GitHub assignees alongside Markdown technical notes.',
+      'Coordinate delivery across Todo, In Progress, Review, and Completed stages with multiple GitHub assignees per task.',
     icon: CheckSquare,
-    artifactLabel: 'Delivery & Documentation',
-    artifactTitle: 'Multi-Assignee Tasks + Project Markdown',
-    artifactMeta: 'Update task progress, due dates, and architectural notes without leaving the workspace.',
+    artifactLabel: 'Execution Tracking',
+    artifactTitle: 'Task Status Board + Multi-Assignee Profiles',
+    artifactMeta: 'Real completion progress updates workspace overview metrics as tasks ship.',
   },
   {
-    id: 'resume',
+    id: 'document',
     number: '04',
-    title: 'Resume With Context Intact',
+    title: 'Document Work',
     description:
-      'Jump straight back into your active build from the Continue Working panel with tasks, deadlines, and encrypted env config ready.',
+      'Write project-scoped Markdown technical notes, architecture decisions, and runbooks alongside code and tasks.',
+    icon: FileText,
+    artifactLabel: 'Technical Knowledge',
+    artifactTitle: 'Pinned Markdown ADRs & Code Notes',
+    artifactMeta: 'Architecture rationale and operational commands remain searchable next to the repository.',
+  },
+  {
+    id: 'context',
+    number: '05',
+    title: 'Preserve Context',
+    description:
+      'Store encrypted AES-256-GCM environment variables and resume immediately from Continue Working without losing state.',
     icon: Key,
-    artifactLabel: 'Immediate Continuity',
-    artifactTitle: 'Command Center -> Active Workspace',
-    artifactMeta: 'Separated Development, Testing, and Production variables stay ready and Owner-protected.',
+    artifactLabel: 'Continuity & Vault',
+    artifactTitle: 'Continue Working + Masked Env Vault',
+    artifactMeta: 'Separated Development, Testing, and Production keys stay masked with explicit Owner-only reveal.',
   },
 ];
 
@@ -73,12 +85,12 @@ export default function WorkflowSection() {
         { scaleX: 0, transformOrigin: 'left center' },
         {
           scaleX: 1,
-          duration: 0.9,
-          ease: 'power3.out',
+          ease: 'none',
           scrollTrigger: {
             trigger: sectionRef.current,
-            start: 'top 70%',
-            once: true,
+            start: 'top 78%',
+            end: 'top 42%',
+            scrub: 0.35,
           },
         }
       );
@@ -99,7 +111,7 @@ export default function WorkflowSection() {
       <section
         ref={sectionRef}
         id="workflow"
-        className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] py-20 sm:py-24"
+        className="scroll-mt-16 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] py-16 sm:py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <AnimatedContent
@@ -120,7 +132,7 @@ export default function WorkflowSection() {
           </AnimatedContent>
 
           {/* Connected Journey Bar */}
-          <div className="relative mt-14">
+          <div className="relative mt-10">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute left-8 right-8 top-8 hidden h-px bg-[var(--dn-border-subtle)] lg:block"
@@ -131,7 +143,7 @@ export default function WorkflowSection() {
               />
             </div>
 
-            <div className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="relative grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
               {WORKFLOW_STEPS.map((step, index) => {
                 const isSelected = index === activeIndex;
                 const Icon = step.icon;

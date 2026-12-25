@@ -2,7 +2,9 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { motion } from 'motion/react';
 import { ArrowDown, ArrowRight, GitBranch, Lock, Pause, Play } from 'lucide-react';
+import HeroSmokeHeadline from './HeroSmokeHeadline';
 import WorkspacePreview from './WorkspacePreview';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
@@ -10,9 +12,6 @@ import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 gsap.registerPlugin(useGSAP);
 
 const HeroDarkVeil = lazy(() => import('./HeroDarkVeil'));
-
-const HEADLINE_WORDS = ['Never', 'lose', 'your'];
-const HEADLINE_ACCENT_WORDS = ['project', 'context.'];
 
 export default function HeroSection({ heroReady = true }) {
   const { resolvedTheme } = useTheme();
@@ -29,14 +28,11 @@ export default function HeroSection({ heroReady = true }) {
       hasChoreographedRef.current = true;
 
       const eyebrow = root.querySelector('[data-hero-el="eyebrow"]');
-      const words = root.querySelectorAll('[data-hero-el="word"]');
       const subcopy = root.querySelector('[data-hero-el="subcopy"]');
       const ctas = root.querySelector('[data-hero-el="ctas"]');
       const stageFrame = stageFrameRef.current;
       const stageLayers = root.querySelectorAll('[data-center-stage="layer"]');
 
-      // NOTE: Do NOT animate the veil container opacity/transform in this intro timeline
-      // so HeroDarkVeil runs independently and continuously without interference.
       const tl = gsap.timeline();
 
       if (eyebrow) {
@@ -47,26 +43,11 @@ export default function HeroSection({ heroReady = true }) {
         );
       }
 
-      if (words.length > 0) {
-        tl.from(
-          words,
-          {
-            y: 18,
-            opacity: 0,
-            duration: 0.42,
-            stagger: 0.045,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          },
-          0.08
-        );
-      }
-
       if (subcopy) {
         tl.from(
           subcopy,
           { y: 12, opacity: 0, duration: 0.38, ease: 'power3.out', clearProps: 'transform,opacity' },
-          0.22
+          0.34
         );
       }
 
@@ -74,7 +55,7 @@ export default function HeroSection({ heroReady = true }) {
         tl.from(
           ctas,
           { y: 12, opacity: 0, duration: 0.36, ease: 'power3.out', clearProps: 'transform,opacity' },
-          0.3
+          0.44
         );
       }
 
@@ -97,7 +78,7 @@ export default function HeroSection({ heroReady = true }) {
             duration: 0.72,
             ease: 'power3.out',
           },
-          0.34
+          0.48
         );
       }
 
@@ -114,7 +95,7 @@ export default function HeroSection({ heroReady = true }) {
             ease: 'power3.out',
             clearProps: 'transform,opacity',
           },
-          0.56
+          0.68
         );
       }
 
@@ -167,24 +148,24 @@ export default function HeroSection({ heroReady = true }) {
   return (
     <section
       ref={heroRef}
-      className="relative isolate overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] pb-16 pt-24 sm:pb-24 sm:pt-28 lg:pb-28 lg:pt-32 -mt-16"
+      className="relative isolate overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] pb-16 pt-24 sm:pb-20 sm:pt-28 lg:pb-24 lg:pt-32"
     >
-      {/* Static radial crown fallback */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(ellipse 70% 50% at 50% 0%, var(--dn-brand-primary-subtle) 0%, transparent 72%)',
+            resolvedTheme === 'light'
+              ? 'radial-gradient(ellipse 72% 52% at 50% 0%, rgba(103, 65, 217, 0.09) 0%, rgba(185, 164, 255, 0.08) 42%, transparent 74%)'
+              : 'radial-gradient(ellipse 72% 52% at 50% 0%, rgba(139, 92, 246, 0.16) 0%, rgba(103, 232, 249, 0.05) 44%, transparent 74%)',
         }}
       />
 
-      {/* Localized continuous living background (Hero-only stacking context) */}
       <Suspense fallback={null}>
         <HeroDarkVeil paused={!heroReady || motionPaused} />
       </Suspense>
 
-      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <div
             data-hero-el="eyebrow"
@@ -197,26 +178,7 @@ export default function HeroSection({ heroReady = true }) {
             <span className="font-mono">DevNote Workspace · Midnight Studio</span>
           </div>
 
-          <h1 className="mt-6 text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[var(--dn-text-primary)] sm:text-6xl lg:text-[4.1rem]">
-            {HEADLINE_WORDS.map((word) => (
-              <span key={word} data-hero-el="word" className="mr-[0.26em] inline-block">
-                {word}
-              </span>
-            ))}
-            <span className="whitespace-nowrap">
-              {HEADLINE_ACCENT_WORDS.map((word, idx) => (
-                <span
-                  key={word}
-                  data-hero-el="word"
-                  className={`inline-block font-serif font-medium italic text-[var(--dn-brand-primary-text)] ${
-                    idx === 0 ? 'mr-[0.24em]' : ''
-                  }`}
-                >
-                  {word}
-                </span>
-              ))}
-            </span>
-          </h1>
+          <HeroSmokeHeadline heroReady={heroReady} paused={motionPaused} />
 
           <p
             data-hero-el="subcopy"
@@ -247,10 +209,21 @@ export default function HeroSection({ heroReady = true }) {
 
             <a
               href="#architecture"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--dn-radius-lg)] px-3 text-xs font-medium text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+              className="group inline-flex h-11 items-center justify-center gap-2 rounded-[var(--dn-radius-lg)] px-3.5 text-xs font-medium text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
-              <span>Explore product stage</span>
-              <ArrowDown size={13} aria-hidden="true" />
+              <span>Scroll to explore architecture</span>
+              <motion.span
+                aria-hidden="true"
+                animate={
+                  prefersReducedMotion || motionPaused
+                    ? undefined
+                    : { y: [0, 3, 0] }
+                }
+                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                className="inline-flex text-[var(--dn-brand-primary-text)]"
+              >
+                <ArrowDown size={13} />
+              </motion.span>
             </a>
           </div>
         </div>
@@ -258,7 +231,7 @@ export default function HeroSection({ heroReady = true }) {
         {/* Center Stage Layered Showcase */}
         <div
           id="workspace-preview"
-          className="relative mx-auto mt-12 max-w-5xl sm:mt-16"
+          className="relative mx-auto mt-12 max-w-5xl sm:mt-14"
           style={{ perspective: '1400px' }}
         >
           <div
@@ -289,7 +262,6 @@ export default function HeroSection({ heroReady = true }) {
         </div>
       </div>
 
-      {/* Localized accessible pause-motion control anchored strictly inside HeroSection */}
       {!prefersReducedMotion && (
         <button
           type="button"

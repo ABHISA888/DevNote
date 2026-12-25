@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -81,24 +81,33 @@ const SCROLL_SCENES = [
   { id: 'converge', label: 'Scene 04 · Unified Workspace' },
 ];
 
+// Normalized timeline layout:
+// [0..0.8] Intro + Spread | [0.8..5.8] 5 equal layer intervals (1.0 each) | [5.8..6.8] Converge
+const INTRO_DURATION = 0.8;
+const LAYER_STEP_DURATION = 1.0;
+const CONVERGE_DURATION = 1.0;
+const SCROLL_PX_PER_UNIT = 360;
+
 export default function IsoStackSection() {
   const { resolvedTheme } = useTheme();
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const sectionRef = useRef(null);
-  const stageRef = useRef(null);
-  const manualLockUntilRef = useRef(0);
+  const pinContainerRef = useRef(null);
+  const scrollTriggerRef = useRef(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [spreadProgress, setSpreadProgress] = useState(1);
 
-  // Reference Center Stage spread trajectory adapted smoothly to readable CSS 3D space
+  // Desktop GSAP ScrollTrigger Pin & Calculated Multi-Layer Scrub Timeline
+  // Pinning the exact viewport-fitted frame eliminates dead bottom gaps AND ensures
+  // all 5 layers complete sequentially before FeaturesSection scrolls into view.
   useGSAP(
     () => {
       const section = sectionRef.current;
-      const stage = stageRef.current;
-      if (!section || !stage || prefersReducedMotion) {
+      const pinEl = pinContainerRef.current;
+      if (!section || !pinEl || prefersReducedMotion) {
         setSceneIndex(2);
         setSpreadProgress(1);
         return undefined;
@@ -107,36 +116,64 @@ export default function IsoStackSection() {
       const mm = gsap.matchMedia();
 
       mm.add('(min-width: 1024px)', () => {
-        const trigger = ScrollTrigger.create({
-          trigger: section,
-          start: 'top 62%',
-          end: 'bottom 58%',
+        const layersEnd = INTRO_DURATION + ISO_LAYERS.length * LAYER_STEP_DURATION;
+        const totalUnits = layersEnd + CONVERGE_DURATION;
+
+        // Scrubbed timeline object tracks continuous scroll units deterministically
+        const scrubProxy = { progressUnit: 0 };
+        const tl = gsap.timeline({ paused: true });
+        tl.to(scrubProxy, {
+          progressUnit: totalUnits,
+          duration: totalUnits,
+          ease: 'none',
+        });
+
+        const st = ScrollTrigger.create({
+          trigger: pinEl,
+          start: 'top 64px',
+          end: () => `+=${Math.round(tl.duration() * SCROLL_PX_PER_UNIT)}`,
+          pin: true,
+          pinSpacing: true,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+          refreshPriority: 1,
+          animation: tl,
           scrub: 0.45,
           onUpdate: (self) => {
-            const p = self.progress;
+            const t = self.progress * totalUnits;
 
-            if (p < 0.18) {
+            if (t < 0.35) {
               setSceneIndex(0);
-              setSpreadProgress(0.2 + (p / 0.18) * 0.4);
-            } else if (p < 0.35) {
+              setSpreadProgress(0.25 + (t / 0.35) * 0.4);
+              setActiveIndex(0);
+            } else if (t < INTRO_DURATION) {
               setSceneIndex(1);
-              setSpreadProgress(0.6 + ((p - 0.18) / 0.17) * 0.4);
-            } else if (p < 0.85) {
+              setSpreadProgress(0.65 + ((t - 0.35) / (INTRO_DURATION - 0.35)) * 0.35);
+              setActiveIndex(0);
+            } else if (t < layersEnd) {
               setSceneIndex(2);
               setSpreadProgress(1);
-              if (Date.now() > manualLockUntilRef.current) {
-                const layerPos = ((p - 0.35) / 0.5) * ISO_LAYERS.length;
-                setActiveIndex(Math.min(ISO_LAYERS.length - 1, Math.max(0, Math.floor(layerPos))));
-              }
+              const idx = Math.min(
+                ISO_LAYERS.length - 1,
+                Math.max(0, Math.floor((t - INTRO_DURATION) / LAYER_STEP_DURATION))
+              );
+              setActiveIndex(idx);
             } else {
               setSceneIndex(3);
-              setSpreadProgress(1 - ((p - 0.85) / 0.15) * 0.55);
+              setActiveIndex(ISO_LAYERS.length - 1);
+              const convergeT = (t - layersEnd) / CONVERGE_DURATION;
+              setSpreadProgress(1 - convergeT * 0.55);
             }
           },
         });
 
+        scrollTriggerRef.current = st;
+        ScrollTrigger.refresh();
+
         return () => {
-          trigger.kill();
+          scrollTriggerRef.current = null;
+          st.kill();
+          tl.kill();
         };
       });
 
@@ -145,12 +182,41 @@ export default function IsoStackSection() {
     { scope: sectionRef, dependencies: [prefersReducedMotion] }
   );
 
-  const handleManualSelect = (index) => {
-    manualLockUntilRef.current = Date.now() + 2000;
-    setActiveIndex(index);
-    setSceneIndex(2);
-    setSpreadProgress(1);
-  };
+  const handleSelectLayer = useCallback(
+    (index) => {
+      const clamped = Math.min(ISO_LAYERS.length - 1, Math.max(0, index));
+      setActiveIndex(clamped);
+
+      const st = scrollTriggerRef.current;
+      if (st && typeof window !== 'undefined' && window.innerWidth >= 1024 && !prefersReducedMotion) {
+        const layersEnd = INTRO_DURATION + ISO_LAYERS.length * LAYER_STEP_DURATION;
+        const totalUnits = layersEnd + CONVERGE_DURATION;
+        const targetUnit = INTRO_DURATION + (clamped + 0.5) * LAYER_STEP_DURATION;
+        const targetScrollY = st.start + (st.end - st.start) * (targetUnit / totalUnits);
+        window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
+      }
+    },
+    [prefersReducedMotion]
+  );
+
+  const handleLayerKeyDown = useCallback(
+    (e, index) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSelectLayer((index + 1) % ISO_LAYERS.length);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleSelectLayer((index - 1 + ISO_LAYERS.length) % ISO_LAYERS.length);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        handleSelectLayer(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        handleSelectLayer(ISO_LAYERS.length - 1);
+      }
+    },
+    [handleSelectLayer]
+  );
 
   const activeLayer = ISO_LAYERS[activeIndex] || ISO_LAYERS[0];
   const ActiveIcon = activeLayer.icon;
@@ -162,234 +228,264 @@ export default function IsoStackSection() {
         ref={sectionRef}
         id="architecture"
         aria-labelledby="iso-stack-heading"
-        className="relative border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] py-20 sm:py-24 lg:min-h-[175vh]"
+        className="relative scroll-mt-16 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="lg:sticky lg:top-20">
-            {/* Section Header */}
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div className="max-w-2xl">
-                <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
-                  Five-Layer Product Architecture
-                </p>
-                <h2
-                  id="iso-stack-heading"
-                  className="mt-2.5 text-3xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-4xl"
-                >
-                  Every layer of DevNote, rendered in context.
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[var(--dn-text-secondary)] sm:text-base">
-                  Scroll or pick a layer below to move through the actual Project Studio, GitHub README, Task Board, Notes, and Environment Vault interfaces.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-2.5 py-1 font-mono text-[10px] text-[var(--dn-text-muted)]">
-                  16:10 Product Previews · Sample Data
-                </span>
-                <span className="hidden rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/30 bg-[var(--dn-brand-primary-subtle)] px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-brand-primary-text)] lg:inline-block">
-                  {SCROLL_SCENES[sceneIndex]?.label}
-                </span>
-              </div>
+        {/* Desktop Pinned Composition / Tablet Responsive Composition */}
+        <div
+          ref={pinContainerRef}
+          className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:flex lg:min-h-[600px] lg:h-[calc(100vh-4rem)] lg:max-h-[840px] lg:flex-col lg:justify-center lg:px-8 lg:py-8"
+        >
+          {/* Section Header */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
+                Five-Layer Product Architecture
+              </p>
+              <h2
+                id="iso-stack-heading"
+                className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-3xl lg:text-4xl"
+              >
+                Every layer of DevNote, rendered in context.
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--dn-text-secondary)]">
+                Move through the five core DevNote modules—Project Studio, GitHub Sync, Task Boards, Markdown Notes, and Encrypted Env Vault.
+              </p>
             </div>
 
-            {/* Asymmetric Stage + Synchronized Layer Narrative */}
-            <div className="mt-10 grid items-center gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-12">
-              {/* Left: Layer Controls & Synchronized Capability Narrative (4/12) */}
-              <div className="space-y-4 lg:col-span-4">
-                <div role="tablist" aria-label="Iso Stack product layers" className="space-y-2">
-                  {ISO_LAYERS.map((layer, index) => {
-                    const Icon = layer.icon;
-                    const isActive = index === activeIndex;
-                    return (
-                      <button
-                        key={layer.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        onClick={() => handleManualSelect(index)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-[var(--dn-radius-lg)] border px-3.5 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
-                          isActive
-                            ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] shadow-[var(--dn-shadow-sm)]'
-                            : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/70 text-[var(--dn-text-secondary)] hover:border-[var(--dn-border-default)] hover:bg-[var(--dn-bg-surface)]'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--dn-radius-md)] border ${
-                              isActive
-                                ? 'border-[var(--dn-brand-primary)]/40 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
-                                : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-muted)]'
-                            }`}
-                          >
-                            <Icon size={14} aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold sm:text-[13px]">{layer.title}</p>
-                            <p className="truncate font-mono text-[10px] text-[var(--dn-text-muted)]">
-                              {layer.subtitle}
-                            </p>
-                          </div>
-                        </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                aria-label={`Layer ${activeIndex + 1} of ${ISO_LAYERS.length} active`}
+                className="hidden items-center gap-1 rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-2 py-1.5 lg:flex"
+              >
+                {ISO_LAYERS.map((layer, idx) => (
+                  <span
+                    key={layer.id}
+                    aria-hidden="true"
+                    className={`h-1 rounded-full transition-all duration-300 ${
+                      idx === activeIndex
+                        ? 'w-5 bg-[var(--dn-brand-primary)]'
+                        : idx < activeIndex
+                        ? 'w-2.5 bg-[var(--dn-brand-primary)]/45'
+                        : 'w-2 bg-[var(--dn-border-default)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-2.5 py-1 font-mono text-[10px] text-[var(--dn-text-muted)]">
+                16:10 Previews · Sample Data
+              </span>
+              <span className="hidden rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/30 bg-[var(--dn-brand-primary-subtle)] px-2.5 py-1 font-mono text-[10px] font-medium text-[var(--dn-brand-primary-text)] lg:inline-block">
+                {SCROLL_SCENES[sceneIndex]?.label}
+              </span>
+            </div>
+          </div>
+
+          {/* Desktop & Tablet Split Layout (>= 768px) */}
+          <div className="mt-8 hidden items-center gap-8 md:grid md:grid-cols-12 lg:mt-8 lg:gap-10">
+            {/* Left Layer Navigator & Caption (5 cols on Tablet, 4 on Desktop) */}
+            <div className="space-y-3 md:col-span-5 lg:col-span-4">
+              <div role="tablist" aria-label="Iso Stack product layers" className="space-y-1.5">
+                {ISO_LAYERS.map((layer, index) => {
+                  const Icon = layer.icon;
+                  const isActive = index === activeIndex;
+                  return (
+                    <button
+                      key={layer.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectLayer(index)}
+                      onKeyDown={(e) => handleLayerKeyDown(e, index)}
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-[var(--dn-radius-lg)] border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                        isActive
+                          ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] shadow-[var(--dn-shadow-sm)]'
+                          : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]/75 text-[var(--dn-text-secondary)] hover:border-[var(--dn-border-default)] hover:bg-[var(--dn-bg-surface)]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span
-                          className={`font-mono text-[11px] font-semibold ${
-                            isActive ? 'text-[var(--dn-brand-primary-text)]' : 'text-[var(--dn-text-muted)]'
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--dn-radius-md)] border ${
+                            isActive
+                              ? 'border-[var(--dn-brand-primary)]/40 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]'
+                              : 'border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-muted)]'
                           }`}
                         >
-                          {layer.number}
+                          <Icon size={13} aria-hidden="true" />
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Synchronized Readable Capability Caption (outside 3D transforms) */}
-                <motion.div
-                  key={activeLayer.id}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, ease: DN_EASE }}
-                  className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-4 shadow-[var(--dn-shadow-xs)]"
-                >
-                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[var(--dn-brand-primary-text)]">
-                    <ActiveIcon size={13} aria-hidden="true" />
-                    <span>
-                      Layer {activeLayer.number} &mdash; {activeLayer.title}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--dn-text-secondary)] sm:text-sm">
-                    {activeLayer.description}
-                  </p>
-                </motion.div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold lg:text-[13px]">{layer.title}</p>
+                          <p className="truncate font-mono text-[10px] text-[var(--dn-text-muted)]">
+                            {layer.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`font-mono text-[11px] font-semibold ${
+                          isActive ? 'text-[var(--dn-brand-primary-text)]' : 'text-[var(--dn-text-muted)]'
+                        }`}
+                      >
+                        {layer.number}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Right: 5-Layer Isometric 16:10 Image Composition (8/12) */}
-              <div className="lg:col-span-8">
-                {/* Desktop Isometric Spread Stage */}
+              <motion.div
+                key={activeLayer.id}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: DN_EASE }}
+                className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-3.5 shadow-[var(--dn-shadow-xs)]"
+              >
+                <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[var(--dn-brand-primary-text)]">
+                  <ActiveIcon size={13} aria-hidden="true" />
+                  <span>
+                    Layer {activeLayer.number} &mdash; {activeLayer.title}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                  {activeLayer.description}
+                </p>
+              </motion.div>
+            </div>
+
+            {/* Right Isometric 5-Layer 16:10 Stage (7 cols Tablet, 8 cols Desktop) */}
+            <div className="md:col-span-7 lg:col-span-8">
+              <div
+                style={{ perspective: '1700px' }}
+                className="relative flex h-[370px] items-center justify-center rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 px-6 py-6 lg:h-[clamp(410px,54vh,510px)] lg:px-10"
+              >
                 <div
-                  ref={stageRef}
-                  style={{ perspective: '1800px' }}
-                  className="relative hidden min-h-[560px] items-center justify-center rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/45 px-10 py-12 lg:flex"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-10 bottom-4 h-20 rounded-full blur-3xl"
+                  style={{
+                    background:
+                      resolvedTheme === 'light'
+                        ? 'radial-gradient(ellipse at center, rgba(23, 24, 35, 0.14) 0%, transparent 72%)'
+                        : 'radial-gradient(ellipse at center, rgba(139, 92, 246, 0.2) 0%, rgba(0, 0, 0, 0.6) 55%, transparent 78%)',
+                  }}
+                />
+
+                <div
+                  style={{ transformStyle: 'preserve-3d' }}
+                  className="relative h-full w-full max-w-[430px] lg:max-w-[530px]"
                 >
-                  {/* Directional floor light shadow matching reference angle -30 / softness 0.85 */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-12 bottom-6 h-24 rounded-full blur-3xl"
-                    style={{
-                      background:
-                        resolvedTheme === 'light'
-                          ? 'radial-gradient(ellipse at center, rgba(23, 24, 35, 0.16) 0%, transparent 72%)'
-                          : 'radial-gradient(ellipse at center, rgba(139, 92, 246, 0.22) 0%, rgba(0, 0, 0, 0.65) 55%, transparent 78%)',
-                    }}
-                  />
+                  {ISO_LAYERS.map((layer, index) => {
+                    const isActive = index === activeIndex;
+                    const relOffset = index - activeIndex;
+                    const spreadUnit = 34 * spreadProgress;
 
-                  <div
-                    style={{ transformStyle: 'preserve-3d' }}
-                    className="relative h-[400px] w-full max-w-[540px]"
-                  >
-                    {ISO_LAYERS.map((layer, index) => {
-                      const isActive = index === activeIndex;
-                      const relOffset = index - activeIndex;
-                      const spreadUnit = 46 * spreadProgress;
-
-                      // Scene choreography: active layer presents cleanly forward at legible perspective,
-                      // supporting layers spread along isometric diagonal matching Center Stage shot geometry
-                      const translateX = isActive ? -8 : relOffset * (24 * spreadProgress);
-                      const translateY = isActive ? 0 : relOffset * spreadUnit;
-                      const translateZ = isActive ? 72 : -Math.abs(relOffset) * (44 * spreadProgress);
-                      const rotateX = isActive ? 6 : 20;
-                      const rotateY = isActive ? -9 : -24;
-                      const rotateZ = isActive ? 1 : 3.5;
-                      const scale = isActive ? 1 : Math.max(0.76, 0.88 - Math.abs(relOffset) * 0.04);
-                      const opacity = sceneIndex === 0 && !isActive
+                    const translateX = isActive ? -6 : relOffset * (18 * spreadProgress);
+                    const translateY = isActive ? 0 : relOffset * spreadUnit;
+                    const translateZ = isActive ? 56 : -Math.abs(relOffset) * (36 * spreadProgress);
+                    const rotateX = isActive ? 5 : 18;
+                    const rotateY = isActive ? -8 : -20;
+                    const rotateZ = isActive ? 0.5 : 2.5;
+                    const scale = isActive ? 1 : Math.max(0.76, 0.88 - Math.abs(relOffset) * 0.04);
+                    const opacity =
+                      sceneIndex === 0 && !isActive
                         ? 0.88
                         : isActive
                         ? 1
-                        : Math.max(0.35, 0.84 - Math.abs(relOffset) * 0.16);
+                        : Math.max(0.34, 0.84 - Math.abs(relOffset) * 0.16);
 
-                      return (
-                        <div
-                          key={layer.id}
-                          style={{
-                            zIndex: isActive ? 40 : 20 - Math.abs(relOffset),
-                            transformStyle: 'preserve-3d',
-                          }}
-                          className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleManualSelect(index)}
-                            aria-label={`Inspect Layer ${layer.number}: ${layer.title}`}
-                            style={{
-                              opacity,
-                              transform: `translate3d(${translateX}px, ${translateY}px, ${translateZ}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg) scale(${scale})`,
-                              transition: prefersReducedMotion
-                                ? 'none'
-                                : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease, box-shadow 380ms ease',
-                            }}
-                            className={`pointer-events-auto relative aspect-[16/10] w-full overflow-hidden rounded-[var(--dn-radius-xl)] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
-                              isActive
-                                ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] shadow-[0_28px_60px_-14px_rgba(0,0,0,0.55)]'
-                                : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[0_18px_38px_-14px_rgba(0,0,0,0.45)]'
-                            }`}
-                          >
-                            <img
-                              src={`/images/landing/${layer.imageBase}-${imgSuffix}.webp`}
-                              alt={layer.alt}
-                              width={1280}
-                              height={800}
-                              loading="eager"
-                              decoding="async"
-                              className="block h-full w-full object-cover object-top"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/90 px-3.5 py-2 font-mono text-[10px] backdrop-blur-sm"
-                            >
-                              <span className="font-semibold text-[var(--dn-text-primary)]">
-                                {layer.number} &middot; {layer.title}
-                              </span>
-                              <span className="text-[var(--dn-brand-primary-text)]">
-                                {layer.subtitle}
-                              </span>
-                            </div>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Mobile & Tablet Clean 16:10 Showcase (< 1024px) */}
-                <div className="space-y-3 lg:hidden">
-                  <div className="overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-md)]">
-                    <div className="aspect-[16/10] w-full overflow-hidden bg-[var(--dn-bg-canvas)]">
-                      <img
-                        src={`/images/landing/${activeLayer.imageBase}-${imgSuffix}.webp`}
-                        alt={activeLayer.alt}
-                        width={1280}
-                        height={800}
-                        loading="lazy"
-                        decoding="async"
-                        className="block h-full w-full object-cover object-top"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3.5 py-2.5 font-mono text-[11px]">
-                      <span className="truncate font-medium text-[var(--dn-text-secondary)]">
-                        {activeLayer.caption}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleManualSelect((activeIndex + 1) % ISO_LAYERS.length)}
-                        className="shrink-0 font-semibold text-[var(--dn-brand-primary-text)] hover:underline"
+                    return (
+                      <div
+                        key={layer.id}
+                        style={{
+                          zIndex: isActive ? 40 : 20 - Math.abs(relOffset),
+                          transformStyle: 'preserve-3d',
+                        }}
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center"
                       >
-                        Next &rarr;
-                      </button>
-                    </div>
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectLayer(index)}
+                          aria-label={`Inspect Layer ${layer.number}: ${layer.title}`}
+                          style={{
+                            opacity,
+                            transform: `translate3d(${translateX}px, ${translateY}px, ${translateZ}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg) scale(${scale})`,
+                            transition: prefersReducedMotion
+                              ? 'none'
+                              : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease, box-shadow 340ms ease',
+                          }}
+                          className={`pointer-events-auto relative aspect-[16/10] w-full overflow-hidden rounded-[var(--dn-radius-xl)] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
+                            isActive
+                              ? 'border-[var(--dn-brand-primary)] bg-[var(--dn-bg-surface)] shadow-[0_24px_52px_-14px_rgba(0,0,0,0.5)]'
+                              : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.4)]'
+                          }`}
+                        >
+                          <img
+                            src={`/images/landing/${layer.imageBase}-${imgSuffix}.webp`}
+                            alt={layer.alt}
+                            width={1280}
+                            height={800}
+                            loading="eager"
+                            decoding="async"
+                            className="block h-full w-full object-cover object-top"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/92 px-3 py-1.5 font-mono text-[10px] backdrop-blur-sm"
+                          >
+                            <span className="font-semibold text-[var(--dn-text-primary)]">
+                              {layer.number} &middot; {layer.title}
+                            </span>
+                            <span className="hidden text-[var(--dn-brand-primary-text)] sm:inline">
+                              {layer.subtitle}
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Mobile Vertical Layered Presentation (< 768px) — All 5 layers stacked clearly for touch scroll */}
+          <div className="mt-8 space-y-4 md:hidden">
+            {ISO_LAYERS.map((layer) => {
+              const Icon = layer.icon;
+              return (
+                <article
+                  key={layer.id}
+                  className="overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-xs)]"
+                >
+                  <div className="aspect-[16/10] w-full overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]">
+                    <img
+                      src={`/images/landing/${layer.imageBase}-${imgSuffix}.webp`}
+                      alt={layer.alt}
+                      width={1280}
+                      height={800}
+                      loading="lazy"
+                      decoding="async"
+                      className="block h-full w-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-[var(--dn-radius-sm)] border border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]">
+                          <Icon size={12} aria-hidden="true" />
+                        </span>
+                        <h3 className="text-sm font-semibold text-[var(--dn-text-primary)]">
+                          {layer.number} &middot; {layer.title}
+                        </h3>
+                      </div>
+                      <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                        {layer.subtitle}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                      {layer.description}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
