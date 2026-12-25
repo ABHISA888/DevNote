@@ -97,22 +97,57 @@ export default function IsoStackSection() {
   const sectionRef = useRef(null);
   const pinContainerRef = useRef(null);
   const scrollTriggerRef = useRef(null);
+  const planeWrapRefs = useRef([]);
+  const planeButtonRefs = useRef([]);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [layerCursor, setLayerCursor] = useState(0);
   const [sceneIndex, setSceneIndex] = useState(0);
-  const [spreadProgress, setSpreadProgress] = useState(1);
+
+  const applyPlaneTransforms = useCallback((cursor, spread, scene, activeIdx) => {
+    ISO_LAYERS.forEach((_, index) => {
+      const wrap = planeWrapRefs.current[index];
+      const btn = planeButtonRefs.current[index];
+      if (!btn) return;
+      const isActive = index === activeIdx;
+      const continuousRel = index - cursor;
+      const relAbs = Math.abs(continuousRel);
+      const spreadUnit = 34 * spread;
+
+      const translateX = isActive ? -6 : continuousRel * (18 * spread);
+      const translateY = isActive ? 0 : continuousRel * spreadUnit;
+      const translateZ = isActive ? 56 : -relAbs * (36 * spread);
+      const rotateX = isActive ? 5 : 18;
+      const rotateY = isActive ? -8 : -20;
+      const rotateZ = isActive ? 0.5 : 2.5;
+      const scale = isActive ? 1 : Math.max(0.76, 0.88 - relAbs * 0.04);
+      const opacity =
+        scene === 0 && !isActive
+          ? 0.88
+          : isActive
+          ? 1
+          : Math.max(0.34, 0.84 - relAbs * 0.16);
+
+      if (wrap) {
+        wrap.style.zIndex = String(isActive ? 40 : 20 - Math.round(relAbs));
+      }
+      btn.style.opacity = String(opacity);
+      btn.style.transform = `translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(
+        2
+      )}px, ${translateZ.toFixed(2)}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg) scale(${scale.toFixed(
+        4
+      )})`;
+    });
+  }, []);
 
   // Desktop GSAP ScrollTrigger Pin & Calculated Multi-Layer Scrub Timeline
-  // Pinning the exact viewport-fitted frame eliminates dead bottom gaps AND ensures
-  // all 5 layers complete sequentially before FeaturesSection scrolls into view.
+  // Updates 3D transforms directly via DOM refs to avoid 60fps React re-renders.
   useGSAP(
     () => {
       const section = sectionRef.current;
       const pinEl = pinContainerRef.current;
       if (!section || !pinEl || prefersReducedMotion) {
         setSceneIndex(2);
-        setSpreadProgress(1);
+        applyPlaneTransforms(activeIndex, 1, 2, activeIndex);
         return undefined;
       }
 
@@ -144,34 +179,40 @@ export default function IsoStackSection() {
           scrub: 0.45,
           onUpdate: (self) => {
             const t = self.progress * totalUnits;
+            let nextScene = 2;
+            let nextSpread = 1;
+            let nextCursor = 0;
+            let nextActive = 0;
 
             if (t < 0.35) {
-              setSceneIndex(0);
-              setSpreadProgress(0.25 + (t / 0.35) * 0.4);
-              setActiveIndex(0);
-              setLayerCursor(0);
+              nextScene = 0;
+              nextSpread = 0.25 + (t / 0.35) * 0.4;
+              nextActive = 0;
+              nextCursor = 0;
             } else if (t < INTRO_DURATION) {
-              setSceneIndex(1);
-              setSpreadProgress(0.65 + ((t - 0.35) / (INTRO_DURATION - 0.35)) * 0.35);
-              setActiveIndex(0);
-              setLayerCursor(0);
+              nextScene = 1;
+              nextSpread = 0.65 + ((t - 0.35) / (INTRO_DURATION - 0.35)) * 0.35;
+              nextActive = 0;
+              nextCursor = 0;
             } else if (t < layersEnd) {
-              setSceneIndex(2);
-              setSpreadProgress(1);
-              const rawCursor = Math.min(
+              nextScene = 2;
+              nextSpread = 1;
+              nextCursor = Math.min(
                 ISO_LAYERS.length - 1,
                 Math.max(0, (t - INTRO_DURATION) / LAYER_STEP_DURATION)
               );
-              const idx = Math.min(ISO_LAYERS.length - 1, Math.max(0, Math.floor(rawCursor)));
-              setActiveIndex(idx);
-              setLayerCursor(rawCursor);
+              nextActive = Math.min(ISO_LAYERS.length - 1, Math.max(0, Math.floor(nextCursor)));
             } else {
-              setSceneIndex(3);
-              setActiveIndex(ISO_LAYERS.length - 1);
-              setLayerCursor(ISO_LAYERS.length - 1);
+              nextScene = 3;
+              nextActive = ISO_LAYERS.length - 1;
+              nextCursor = ISO_LAYERS.length - 1;
               const convergeT = (t - layersEnd) / CONVERGE_DURATION;
-              setSpreadProgress(1 - convergeT * 0.55);
+              nextSpread = 1 - convergeT * 0.55;
             }
+
+            applyPlaneTransforms(nextCursor, nextSpread, nextScene, nextActive);
+            setSceneIndex((prev) => (prev === nextScene ? prev : nextScene));
+            setActiveIndex((prev) => (prev === nextActive ? prev : nextActive));
           },
         });
 
@@ -194,7 +235,7 @@ export default function IsoStackSection() {
     (index) => {
       const clamped = Math.min(ISO_LAYERS.length - 1, Math.max(0, index));
       setActiveIndex(clamped);
-      setLayerCursor(clamped);
+      applyPlaneTransforms(clamped, 1, 2, clamped);
 
       const st = scrollTriggerRef.current;
       if (st && typeof window !== 'undefined' && window.innerWidth >= 1024 && !prefersReducedMotion) {
@@ -205,7 +246,7 @@ export default function IsoStackSection() {
         window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
       }
     },
-    [prefersReducedMotion]
+    [prefersReducedMotion, applyPlaneTransforms]
   );
 
   const handleLayerKeyDown = useCallback(
@@ -400,27 +441,24 @@ export default function IsoStackSection() {
                 >
                   {ISO_LAYERS.map((layer, index) => {
                     const isActive = index === activeIndex;
-                    const continuousRel = index - layerCursor;
+                    const continuousRel = index - activeIndex;
                     const relOffset = Math.abs(continuousRel);
-                    const spreadUnit = 34 * spreadProgress;
 
-                    const translateX = isActive ? -6 : continuousRel * (18 * spreadProgress);
-                    const translateY = isActive ? 0 : continuousRel * spreadUnit;
-                    const translateZ = isActive ? 56 : -relOffset * (36 * spreadProgress);
+                    const translateX = isActive ? -6 : continuousRel * 18;
+                    const translateY = isActive ? 0 : continuousRel * 34;
+                    const translateZ = isActive ? 56 : -relOffset * 36;
                     const rotateX = isActive ? 5 : 18;
                     const rotateY = isActive ? -8 : -20;
                     const rotateZ = isActive ? 0.5 : 2.5;
                     const scale = isActive ? 1 : Math.max(0.76, 0.88 - relOffset * 0.04);
-                    const opacity =
-                      sceneIndex === 0 && !isActive
-                        ? 0.88
-                        : isActive
-                        ? 1
-                        : Math.max(0.34, 0.84 - relOffset * 0.16);
+                    const opacity = isActive ? 1 : Math.max(0.34, 0.84 - relOffset * 0.16);
 
                     return (
                       <div
                         key={layer.id}
+                        ref={(el) => {
+                          planeWrapRefs.current[index] = el;
+                        }}
                         style={{
                           zIndex: isActive ? 40 : 20 - Math.round(relOffset),
                           transformStyle: 'preserve-3d',
@@ -428,6 +466,9 @@ export default function IsoStackSection() {
                         className="pointer-events-none absolute inset-0 flex items-center justify-center"
                       >
                         <button
+                          ref={(el) => {
+                            planeButtonRefs.current[index] = el;
+                          }}
                           type="button"
                           onClick={() => handleSelectLayer(index)}
                           aria-label={`Inspect Layer ${layer.number}: ${layer.title}`}
@@ -436,7 +477,7 @@ export default function IsoStackSection() {
                             transform: `translate3d(${translateX}px, ${translateY}px, ${translateZ}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotateZ(${rotateZ}deg) scale(${scale})`,
                             transition: prefersReducedMotion
                               ? 'none'
-                              : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 340ms ease, box-shadow 340ms ease',
+                              : 'box-shadow 260ms ease, border-color 260ms ease',
                           }}
                           className={`pointer-events-auto relative aspect-[16/10] w-full overflow-hidden rounded-[var(--dn-radius-xl)] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
                             isActive

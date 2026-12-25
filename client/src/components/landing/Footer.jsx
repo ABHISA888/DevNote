@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -51,7 +51,6 @@ const verifiedSocialLinks = [
 export default function Footer() {
   const wordmarkStageRef = useRef(null);
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [spotlight, setSpotlight] = useState({ x: 50, y: 50, active: false });
 
   useGSAP(
     () => {
@@ -96,15 +95,22 @@ export default function Footer() {
 
   const handlePointerMove = (e) => {
     if (prefersReducedMotion || e.pointerType === 'touch') return;
-    const rect = wordmarkStageRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const stage = wordmarkStageRef.current;
+    const rect = stage?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return;
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setSpotlight({ x, y, active: true });
+    stage.style.setProperty('--ft-x', `${x.toFixed(1)}%`);
+    stage.style.setProperty('--ft-y', `${y.toFixed(1)}%`);
+    stage.style.setProperty('--ft-glow-op', '1');
+    stage.style.setProperty('--ft-grid-op', '0.55');
   };
 
   const handlePointerLeave = () => {
-    setSpotlight((prev) => ({ ...prev, active: false }));
+    const stage = wordmarkStageRef.current;
+    if (!stage) return;
+    stage.style.setProperty('--ft-glow-op', '0');
+    stage.style.setProperty('--ft-grid-op', '0.16');
   };
 
   return (
@@ -186,6 +192,12 @@ export default function Footer() {
             ref={wordmarkStageRef}
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
+            style={{
+              '--ft-x': '50%',
+              '--ft-y': '50%',
+              '--ft-glow-op': '0',
+              '--ft-grid-op': '0.16',
+            }}
             className="relative mt-10 overflow-hidden border-t border-[var(--dn-border-subtle)] py-8 text-center sm:py-10"
           >
             {/* Localized cursor-following spotlight & animated ambient lighting */}
@@ -211,20 +223,23 @@ export default function Footer() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-500"
               style={{
-                opacity: spotlight.active && !prefersReducedMotion ? 1 : 0,
-                background: `radial-gradient(360px circle at ${spotlight.x}% ${spotlight.y}%, rgba(139, 92, 246, 0.18) 0%, rgba(103, 232, 249, 0.07) 45%, transparent 72%)`,
+                opacity: prefersReducedMotion ? 0 : 'var(--ft-glow-op)',
+                background:
+                  'radial-gradient(360px circle at var(--ft-x) var(--ft-y), rgba(139, 92, 246, 0.18) 0%, rgba(103, 232, 249, 0.07) 45%, transparent 72%)',
               }}
             />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-500"
               style={{
-                opacity: spotlight.active && !prefersReducedMotion ? 0.55 : 0.16,
+                opacity: prefersReducedMotion ? 0.16 : 'var(--ft-grid-op)',
                 backgroundImage:
                   'radial-gradient(rgba(139, 92, 246, 0.25) 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
-                maskImage: `radial-gradient(280px circle at ${spotlight.x}% ${spotlight.y}%, #000 0%, transparent 80%)`,
-                WebkitMaskImage: `radial-gradient(280px circle at ${spotlight.x}% ${spotlight.y}%, #000 0%, transparent 80%)`,
+                maskImage:
+                  'radial-gradient(280px circle at var(--ft-x) var(--ft-y), #000 0%, transparent 80%)',
+                WebkitMaskImage:
+                  'radial-gradient(280px circle at var(--ft-x) var(--ft-y), #000 0%, transparent 80%)',
               }}
             />
 
