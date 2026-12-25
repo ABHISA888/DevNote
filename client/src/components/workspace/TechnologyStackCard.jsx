@@ -1,29 +1,29 @@
-/**
- * 🎓 TEACHING MOMENT: TechnologyStackCard.jsx
- *
- * WHY THIS EXISTS:
- * Technology badges communicate "what is this project built with?" instantly.
- * GitHub shows language breakdown as a colored bar, Stackshare shows badges,
- * Linear shows labels. For a developer workspace, tech stack is critical
- * metadata — it tells a new engineer which skills they need to contribute.
- */
-export default function TechnologyStackCard({ stack }) {
+export default function TechnologyStackCard({ stack = [] }) {
+  if (!Array.isArray(stack) || stack.length === 0) return null;
+
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h3 className="mb-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+    <section
+      aria-labelledby="workspace-stack-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <h3 id="workspace-stack-heading" className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
         Technology Stack
       </h3>
 
-      <div className="flex flex-wrap gap-2">
-        {stack.map((tech) => (
-          <span
-            key={tech.id}
-            className={`rounded-md border px-2.5 py-1 text-xs font-bold ${tech.color}`}
-          >
-            {tech.name}
-          </span>
-        ))}
+      <div className="flex flex-wrap gap-1.5">
+        {stack.map((tech) => {
+          const key = typeof tech === 'string' ? tech : tech.id ?? tech.name;
+          const label = typeof tech === 'string' ? tech : tech.name;
+          return (
+            <span
+              key={key}
+              className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--dn-text-secondary)]"
+            >
+              {label}
+            </span>
+          );
+        })}
       </div>
-    </div>
+    </section>
   );
 }

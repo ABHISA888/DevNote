@@ -1,26 +1,55 @@
-import { Download, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Button } from '../ui';
+import { Github } from '../common/BrandIcons';
 
-export default function ProjectsHeader({ onNewProjectClick }) {
+export default function ProjectsHeader({
+  totalCount = 0,
+  activeCount = 0,
+  pinnedCount = 0,
+  onNewProjectClick,
+  onImportGithubClick,
+}) {
+  const subtitle =
+    totalCount > 0
+      ? `${activeCount} active ${activeCount === 1 ? 'build' : 'builds'} · ${pinnedCount} pinned`
+      : 'Initialize a project workspace or import a GitHub repository to begin.';
+
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-6">
+    <header className="mb-6 flex flex-col gap-4 border-b border-[var(--dn-border-subtle)] pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-800">My Projects</h1>
-        <p className="mt-1 text-sm font-medium text-slate-500">
-          Manage, organize, and track all your development projects in one place.
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
+          Project Studio
         </p>
+        <div className="mt-1.5 flex items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-[28px]">
+            Projects
+          </h1>
+          <span className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--dn-text-secondary)]">
+            {totalCount}
+          </span>
+        </div>
+        <p className="mt-1.5 text-sm text-[var(--dn-text-secondary)]">{subtitle}</p>
       </div>
-      <div className="flex items-center gap-3">
-        <button className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50">
-          <Download size={14} /> Import Project
-        </button>
-        <button 
-          onClick={onNewProjectClick}
-          className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700"
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          variant="secondary"
+          size="md"
+          leftIcon={<Github size={15} aria-hidden="true" />}
+          onClick={onImportGithubClick}
         >
-          <Plus size={14} strokeWidth={2.5} /> New Project
-        </button>
+          Import GitHub Repository
+        </Button>
+
+        <Button
+          variant="primary"
+          size="md"
+          leftIcon={<Plus size={15} aria-hidden="true" />}
+          onClick={onNewProjectClick}
+        >
+          New Project
+        </Button>
       </div>
-    </div>
+    </header>
   );
 }
-

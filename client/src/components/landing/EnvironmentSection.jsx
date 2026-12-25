@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import { motion, MotionConfig } from 'motion/react';
 import { Eye, EyeOff, Key, Lock, ShieldCheck } from 'lucide-react';
 import AnimatedContent from '../reactbits/AnimatedContent';
+import SplitText from '../reactbits/SplitText';
 import { DN_SPRING_SNAPPY } from '../motion';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const envFeatures = [
   {
@@ -180,12 +187,57 @@ function VaultInteractiveShowcase() {
 }
 
 export default function EnvironmentSection() {
+  const sectionRef = useRef(null);
+  const leftColRef = useRef(null);
+  const rightColRef = useRef(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+
+  useGSAP(
+    () => {
+      const root = sectionRef.current;
+      const leftEl = leftColRef.current;
+      const rightEl = rightColRef.current;
+      if (!root || !leftEl || !rightEl || prefersReducedMotion) return undefined;
+
+      const mm = gsap.matchMedia();
+      mm.add('(min-width: 1024px)', () => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: root,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.45,
+          },
+        });
+        tl.fromTo(leftEl, { y: 14 }, { y: -12, ease: 'none' }, 0);
+        tl.fromTo(rightEl, { y: -10 }, { y: 10, ease: 'none' }, 0);
+
+        return () => {
+          tl.scrollTrigger?.kill();
+          tl.kill();
+        };
+      });
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef, dependencies: [prefersReducedMotion] }
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <section
+        ref={sectionRef}
         id="environment"
-        className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-20 sm:py-24"
+        className="relative isolate scroll-mt-16 overflow-hidden border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-subtle)]/40 py-16 sm:py-20"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full opacity-55 blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(139, 92, 246, 0.14) 0%, transparent 72%)',
+          }}
+        />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <AnimatedContent
             distance={28}
@@ -193,17 +245,39 @@ export default function EnvironmentSection() {
             trigger="scroll"
             className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16"
           >
-            <div>
+            <div ref={leftColRef}>
               <VaultInteractiveShowcase />
             </div>
 
-            <div className="space-y-8">
+            <div ref={rightColRef} className="space-y-8">
               <div className="space-y-3">
                 <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
                   Security Architecture
                 </p>
                 <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--dn-text-primary)] sm:text-3xl">
-                  Disciplined handling for environment configuration
+                  <span className="sr-only">
+                    Disciplined handling for environment configuration
+                  </span>
+                  {prefersReducedMotion ? (
+                    <span aria-hidden="true">
+                      Disciplined handling for environment configuration
+                    </span>
+                  ) : (
+                    <SplitText
+                      tag="span"
+                      text="Disciplined handling for environment configuration"
+                      splitType="words"
+                      effect="blur"
+                      delay={24}
+                      duration={0.6}
+                      trigger="view"
+                      threshold={0.12}
+                      rootMargin="0px"
+                      textAlign="left"
+                      ariaHidden
+                      className="block"
+                    />
+                  )}
                 </h2>
                 <p className="text-sm leading-relaxed text-[var(--dn-text-secondary)]">
                   Keep non-secret configuration visible to collaborators while isolating sensitive credentials behind encrypted storage and strict Owner-only reveal.

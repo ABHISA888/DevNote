@@ -62,6 +62,7 @@ const INITIAL_PROJECT_DATA = {
  * @param {function} props.onClose
  * @param {'create'|'edit'} [props.mode='create']
  * @param {object|null}    [props.initialData=null]  — existing project's _raw wizard data
+ * @param {'manual'|'github'} [props.initialSource='manual']
  * @param {function} [props.onProjectCreated]
  * @param {function} [props.onProjectUpdated]
  */
@@ -70,6 +71,7 @@ export default function CreateProjectWizard({
   onClose,
   mode = 'create',
   initialData = null,
+  initialSource = 'manual',
   onProjectCreated,
   onProjectUpdated,
 }) {
@@ -292,7 +294,13 @@ export default function CreateProjectWizard({
   const renderStepContent = () => {
     switch (step) {
       case 1:
-        return <BasicInfoStep projectData={projectData} onChange={handleUpdate} />;
+        return (
+          <BasicInfoStep
+            projectData={projectData}
+            onChange={handleUpdate}
+            initialSource={mode === 'create' ? initialSource : 'manual'}
+          />
+        );
       case 2:
         return <ConfigurationStep projectData={projectData} onChange={handleUpdate} />;
       case 3:
@@ -322,10 +330,10 @@ export default function CreateProjectWizard({
             onClick={(e) => {
               if (e.target === e.currentTarget && !isSubmitting) onClose();
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
             role="dialog"
             aria-modal="true"
-            aria-label={mode === 'edit' ? 'Edit Project' : 'Initialize Workspace'}
+            aria-label={mode === 'edit' ? 'Edit Project' : 'Initialize Project'}
           >
             {/* Centered modal container */}
             <motion.div
@@ -334,34 +342,36 @@ export default function CreateProjectWizard({
               initial="initial"
               animate="animate"
               exit="exit"
-              className="relative flex h-full w-full flex-col bg-[#f8f9fe] shadow-2xl sm:max-w-4xl sm:h-[85vh] sm:rounded-2xl overflow-hidden"
+              className="relative flex h-full w-full flex-col overflow-hidden border border-[var(--dn-border-default)] bg-[var(--dn-bg-canvas)] text-[var(--dn-text-primary)] shadow-2xl sm:h-[86vh] sm:max-w-4xl sm:rounded-[var(--dn-radius-xl)]"
             >
               {/* Progress Bar Header wrapper */}
-              <div className="h-1 w-full bg-gray-100">
+              <div className="h-1 w-full bg-[var(--dn-border-subtle)]">
                 <div
-                  className="h-full bg-primary-600 transition-all duration-300"
+                  className="h-full bg-[var(--dn-brand-primary)] transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
 
               {/* Wizard Header */}
-              <div className="flex items-center justify-between border-b border-gray-100 bg-white px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+              <div className="flex items-center justify-between border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-brand-primary)]/25 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]">
                     {mode === 'edit' ? <Pencil size={16} /> : <Sparkles size={16} />}
                   </div>
                   <div>
-                    <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">
-                      {mode === 'edit' ? 'Edit Project' : 'Initialize Workspace'}
+                    <h2 className="text-sm font-semibold tracking-tight text-[var(--dn-text-primary)]">
+                      {mode === 'edit' ? 'Edit Project' : 'Create Project'}
                     </h2>
-                    <p className="text-[10px] font-semibold text-slate-400">DEVNOTE SYSTEM BUILDER</p>
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--dn-text-muted)]">
+                      Step {step} of 5
+                    </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => !isSubmitting && onClose()}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition disabled:opacity-40"
+                  className="rounded-[var(--dn-radius-md)] p-1.5 text-[var(--dn-text-muted)] transition hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] disabled:opacity-40"
                   aria-label="Close wizard"
                 >
                   <X size={18} />
@@ -373,16 +383,26 @@ export default function CreateProjectWizard({
 
               {/* Scrollable Form Area */}
               <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-                {renderStepContent()}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={step}
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {renderStepContent()}
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
               {/* Footer Navigation Bar */}
-              <div className="flex items-center justify-between border-t border-gray-100 bg-white px-5 py-4 sm:px-8">
+              <div className="flex items-center justify-between border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] px-5 py-4 sm:px-8">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={step === 1 ? onClose : handlePrev}
-                  className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-4 py-2 text-xs font-medium text-[var(--dn-text-secondary)] transition hover:border-[var(--dn-border-strong)] hover:text-[var(--dn-text-primary)] disabled:opacity-50"
                 >
                   {step === 1 ? 'Cancel' : <><ChevronLeft size={14} /> Back</>}
                 </button>
@@ -392,10 +412,10 @@ export default function CreateProjectWizard({
                     type="button"
                     onClick={handleNext}
                     disabled={isNextDisabled || isSubmitting}
-                    className={`flex items-center gap-1.5 rounded-lg px-5 py-2 text-xs font-bold text-white shadow-md transition ${
+                    className={`flex items-center gap-1.5 rounded-[var(--dn-radius-md)] px-5 py-2 text-xs font-semibold transition ${
                       isNextDisabled || isSubmitting
-                        ? 'bg-slate-300 shadow-none cursor-not-allowed'
-                        : 'bg-primary-600 shadow-primary-600/20 hover:bg-primary-700 active:scale-95'
+                        ? 'cursor-not-allowed border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-muted)]'
+                        : 'bg-[var(--dn-brand-primary-btn)] text-[var(--dn-text-on-brand)] hover:bg-[var(--dn-brand-primary-hover)] active:scale-[0.98]'
                     }`}
                   >
                     Next <ChevronRight size={14} />
@@ -405,7 +425,7 @@ export default function CreateProjectWizard({
                     type="button"
                     disabled={isSubmitting}
                     onClick={handleSubmit}
-                    className="flex items-center gap-1.5 rounded-lg bg-primary-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-5 py-2 text-xs font-semibold text-[var(--dn-text-on-brand)] transition hover:bg-[var(--dn-brand-primary-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isSubmitting
                       ? mode === 'edit'

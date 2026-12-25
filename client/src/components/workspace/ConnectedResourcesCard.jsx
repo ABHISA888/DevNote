@@ -1,45 +1,55 @@
-import { Link2, ExternalLink } from 'lucide-react';
-import { Github } from '../common/BrandIcons';
+import { BookOpen, ExternalLink, Layers, Link2 } from 'lucide-react';
+import { Figma, Github } from '../common/BrandIcons';
 
-export default function ConnectedResourcesCard({ githubUrl, figmaUrl, apiDocUrl, postmanUrl }) {
-  // Check if any link is present
-  const hasLinks = githubUrl || figmaUrl || apiDocUrl || postmanUrl;
-  if (!hasLinks) return null;
-
+export default function ConnectedResourcesCard({
+  githubUrl,
+  figmaUrl,
+  apiDocUrl,
+  postmanUrl,
+  deploymentUrl,
+}) {
   const links = [
-    { label: 'GitHub', url: githubUrl, icon: Github },
-    { label: 'Figma', url: figmaUrl, icon: Link2 },
-    { label: 'API Docs', url: apiDocUrl, icon: Link2 },
-    { label: 'Postman', url: postmanUrl, icon: Link2 },
-  ].filter(link => link.url && link.url.trim() !== '');
+    { label: 'GitHub Repository', url: githubUrl, icon: Github },
+    { label: 'Live Deployment', url: deploymentUrl, icon: Layers },
+    { label: 'Figma Design', url: figmaUrl, icon: Figma },
+    { label: 'API Docs', url: apiDocUrl, icon: BookOpen },
+    { label: 'Postman Collection', url: postmanUrl, icon: Link2 },
+  ].filter((link) => link.url && String(link.url).trim() !== '');
 
   if (links.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h3 className="mb-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+    <section
+      aria-labelledby="workspace-resources-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <h3 id="workspace-resources-heading" className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
         Connected Resources
       </h3>
-      <div className="space-y-3">
+      <div className="space-y-2">
         {links.map((link) => {
           const Icon = link.icon;
+          const safeUrl =
+            link.url.startsWith('http://') || link.url.startsWith('https://')
+              ? link.url
+              : `https://${link.url}`;
           return (
             <a
               key={link.label}
-              href={link.url.startsWith('http') ? link.url : `https://${link.url}`}
+              href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between rounded-xl border border-gray-100 p-3 text-xs font-bold text-slate-700 transition hover:border-primary-100 hover:bg-slate-50"
+              className="group flex items-center justify-between rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-brand-primary)]/40 hover:bg-[var(--dn-bg-subtle)]"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Icon size={16} className="text-slate-400 shrink-0" />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Icon size={14} className="shrink-0 text-[var(--dn-text-muted)] group-hover:text-[var(--dn-brand-primary-text)]" />
                 <span className="truncate">{link.label}</span>
               </div>
-              <ExternalLink size={12} className="text-slate-400 shrink-0 ml-2" />
+              <ExternalLink size={12} className="ml-2 shrink-0 text-[var(--dn-text-muted)] group-hover:text-[var(--dn-brand-primary-text)]" />
             </a>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

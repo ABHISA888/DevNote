@@ -1,89 +1,126 @@
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AlertTriangle, X } from 'lucide-react';
+import { modalBackdropVariants, modalPanelVariants } from '../motion';
 
-/**
- * DeleteConfirmModal — Confirmation dialog for project deletion.
- *
- * Props
- * ─────
- * isOpen       – boolean
- * projectTitle – string — shown in the body to confirm context
- * onCancel     – () => void
- * onConfirm    – () => void — caller handles context mutation + toast
- */
 export default function DeleteConfirmModal({
   isOpen,
   projectTitle,
   onCancel,
   onConfirm,
 }) {
-  if (!isOpen) return null;
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setIsDeleting(false);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape' && !isDeleting) onCancel?.();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, isDeleting, onCancel]);
+
+  const handleConfirm = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await onConfirm?.();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="delete-modal-title"
-    >
-      <div className="relative w-full max-w-sm rounded-2xl border border-gray-100 bg-white shadow-2xl">
-
-        {/* Close × */}
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Close"
-          className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-        >
-          <X size={16} />
-        </button>
-
-        {/* Body */}
-        <div className="p-6 text-center">
-          {/* Icon */}
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
-            <AlertTriangle size={22} className="text-red-500" />
-          </div>
-
-          <h2
-            id="delete-modal-title"
-            className="text-base font-extrabold text-slate-800"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="delete-modal-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isDeleting) onCancel?.();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--dn-bg-overlay)] p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-modal-title"
           >
-            Delete Project?
-          </h2>
+            <motion.div
+              key="delete-modal-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="relative w-full max-w-sm rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-md)]"
+            >
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => !isDeleting && onCancel?.()}
+                aria-label="Close"
+                className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-[var(--dn-radius-md)] text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] disabled:opacity-40"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
 
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            You are about to permanently delete{' '}
-            <span className="font-bold text-slate-700">"{projectTitle}"</span>.
-            <br />
-            <span className="text-xs font-semibold text-red-400">
-              This action cannot be undone.
-            </span>
-          </p>
-        </div>
+              <div className="p-6 text-center">
+                <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--dn-status-danger-border)] bg-[var(--dn-status-danger-bg)] text-[var(--dn-status-danger)]">
+                  <AlertTriangle size={20} aria-hidden="true" />
+                </div>
 
-        {/* Divider */}
-        <div className="h-px bg-gray-100" />
+                <h2
+                  id="delete-modal-title"
+                  className="text-base font-semibold tracking-[-0.015em] text-[var(--dn-text-primary)]"
+                >
+                  Delete Project?
+                </h2>
 
-        {/* Footer */}
-        <div className="flex items-center gap-3 p-4">
-          <button
-            id="delete-cancel-btn"
-            type="button"
-            onClick={onCancel}
-            className="flex-1 rounded-lg border border-gray-200 bg-white py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            id="delete-confirm-btn"
-            type="button"
-            onClick={onConfirm}
-            className="flex-1 rounded-lg bg-red-500 py-2.5 text-xs font-bold text-white shadow-sm shadow-red-200 transition hover:bg-red-600 active:scale-95"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                  You are about to permanently delete{' '}
+                  <span className="font-semibold text-[var(--dn-text-primary)]">
+                    &ldquo;{projectTitle}&rdquo;
+                  </span>
+                  .
+                  <br />
+                  <span className="font-medium text-[var(--dn-status-danger)]">
+                    This action cannot be undone.
+                  </span>
+                </p>
+              </div>
+
+              <div className="h-px bg-[var(--dn-border-subtle)]" />
+
+              <div className="flex items-center gap-2.5 p-4">
+                <button
+                  id="delete-cancel-btn"
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => !isDeleting && onCancel?.()}
+                  className="flex-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] py-2 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:border-[var(--dn-border-strong)] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  id="delete-confirm-btn"
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirm}
+                  className="flex-1 rounded-[var(--dn-radius-md)] bg-[var(--dn-status-danger)] py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

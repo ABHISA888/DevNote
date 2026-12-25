@@ -1,23 +1,32 @@
+import { CalendarClock } from 'lucide-react';
 import DeadlineItem from './DeadlineItem';
 
-/**
- * 🎓 TEACHING MOMENT: UpcomingDeadlines.jsx
- *
- * WHY THIS EXISTS:
- * Deadline visibility is the #1 pain point in project management. Linear surfaces
- * due dates prominently in the sidebar. Jira shows them in the sprint board.
- * GitHub Projects has a dedicated timeline view. Having deadlines on the overview
- * means engineers see them without navigating to a separate calendar.
- */
-export default function UpcomingDeadlines({ deadlines }) {
+export default function UpcomingDeadlines({ deadlines = [] }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-      <h2 className="mb-5 text-base font-bold text-slate-800">Upcoming Deadlines</h2>
-      <div className="space-y-5">
-        {deadlines.map((deadline) => (
-          <DeadlineItem key={deadline.id} {...deadline} />
-        ))}
+    <section
+      aria-labelledby="workspace-deadlines-heading"
+      className="rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 shadow-[var(--dn-shadow-xs)]"
+    >
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 id="workspace-deadlines-heading" className="text-sm font-semibold text-[var(--dn-text-primary)]">
+          Schedule &amp; Milestones
+        </h2>
+        <CalendarClock size={14} className="text-[var(--dn-text-muted)]" />
       </div>
-    </div>
+
+      {deadlines.length > 0 ? (
+        <div className="space-y-4">
+          {deadlines.map((deadline) => (
+            <DeadlineItem key={deadline.id} {...deadline} />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-[var(--dn-radius-lg)] border border-dashed border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-4 py-6 text-center">
+          <p className="text-xs font-medium text-[var(--dn-text-secondary)]">
+            No start date or target deadline configured.
+          </p>
+        </div>
+      )}
+    </section>
   );
 }

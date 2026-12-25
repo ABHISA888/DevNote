@@ -14,15 +14,23 @@ import { taskService } from '../../../services/api/taskService';
  * - `TaskDetailsModal`: Opened on row click for inspecting task details without extra API roundtrips.
  * - `CreateTaskModal`: Handles both task creation and editing with multi-assignee support.
  */
-export default function TasksTab({ project }) {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function TasksTab({ project, initialTasks = null, onTasksChange }) {
+  const [tasks, setTasks] = useState(Array.isArray(initialTasks) ? initialTasks : []);
+  const [loading, setLoading] = useState(!Array.isArray(initialTasks));
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState(null);
   const [selectedTaskForDetails, setSelectedTaskForDetails] = useState(null);
 
-  // Fetch tasks from MongoDB backend
+  // Sync with parent-fetched tasks if initialTasks updates before mutations
+  useEffect(() => {
+    if (Array.isArray(initialTasks)) {
+      setTasks(initialTasks);
+      setLoading(false);
+    }
+  }, [initialTasks]);
+
+  // Fetch tasks from MongoDB backend (used when initialTasks is omitted or after task mutations)
   const fetchTasks = useCallback(async () => {
     setLoading(true);
     try {
@@ -35,17 +43,20 @@ export default function TasksTab({ project }) {
         data = res.data || res.tasks || [];
       }
       setTasks(data);
+      onTasksChange?.(data);
     } catch (err) {
       console.error('Failed to fetch tasks from backend:', err);
       toast.error('Failed to load tasks from server.');
     } finally {
       setLoading(false);
     }
-  }, [project]);
+  }, [project, onTasksChange]);
 
   useEffect(() => {
-    fetchTasks();
-  }, [fetchTasks]);
+    if (!Array.isArray(initialTasks)) {
+      fetchTasks();
+    }
+  }, [fetchTasks, initialTasks]);
 
   // Handle Delete Task
   const handleDeleteTask = async (taskId) => {

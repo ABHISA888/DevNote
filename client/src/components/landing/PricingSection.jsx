@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, MotionConfig } from 'motion/react';
-import { Check } from 'lucide-react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { Check, ChevronDown } from 'lucide-react';
 import AnimatedContent from '../reactbits/AnimatedContent';
 import SpotlightCard from '../reactbits/SpotlightCard';
-import { DN_SPRING_SNAPPY } from '../motion';
+import { DN_EASE, DN_SPRING_SNAPPY } from '../motion';
+import { usePrefersReducedMotion } from '../../hooks/useScrollReveal';
 
 const FEATURE_GROUPS = {
   workspace: [
@@ -21,8 +22,33 @@ const FEATURE_GROUPS = {
   ],
 };
 
+const LANDING_FAQS = [
+  {
+    id: 'roles',
+    q: 'How do Owner, Editor, and Viewer roles work?',
+    a: 'All permissions are enforced server-side. Owners manage workspace settings, invite links, and secret reveal operations; Editors collaborate on tasks, Markdown notes, and non-secret configuration; Viewers have read access to authorized non-secret project context.',
+  },
+  {
+    id: 'secrets',
+    q: 'How are environment variable secrets stored and revealed?',
+    a: 'Secret entries are encrypted with AES-256-GCM using a 12-byte random IV and 16-byte authentication tag. List and mutation endpoints return masked metadata, and only authenticated project Owners can trigger explicit Cache-Control: no-store reveals.',
+  },
+  {
+    id: 'github',
+    q: 'What does connecting a GitHub repository sync?',
+    a: 'Supplying a GitHub repository URL populates repository metadata, stack details, branches, recent activity summaries, and sanitized README.md documentation inside your project workspace without altering upstream repository code.',
+  },
+  {
+    id: 'cost',
+    q: 'Are security controls locked behind a paid tier?',
+    a: 'No. Role-based access controls, multi-assignee task collaboration, Markdown notes, GitHub sync, and AES-256-GCM encrypted environment variable storage are included on the Workspace Plan.',
+  },
+];
+
 export default function PricingSection() {
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [selectedView, setSelectedView] = useState('all');
+  const [openFaqId, setOpenFaqId] = useState(LANDING_FAQS[0].id);
 
   const visibleFeatures =
     selectedView === 'workspace'
@@ -35,7 +61,7 @@ export default function PricingSection() {
     <MotionConfig reducedMotion="user">
       <section
         id="pricing"
-        className="border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] py-20 sm:py-24"
+        className="scroll-mt-16 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)] py-16 sm:py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <AnimatedContent
@@ -60,7 +86,7 @@ export default function PricingSection() {
             delay={0.08}
             duration={0.6}
             trigger="scroll"
-            className="mt-12 flex justify-center"
+            className="mt-10 flex justify-center"
           >
             <SpotlightCard
               className="w-full max-w-xl border border-[var(--dn-border-default)] p-7 sm:p-8"
@@ -155,6 +181,64 @@ export default function PricingSection() {
               </div>
             </SpotlightCard>
           </AnimatedContent>
+
+          {/* Compact Expandable FAQ */}
+          <div id="faq" className="mx-auto mt-14 max-w-3xl scroll-mt-16 border-t border-[var(--dn-border-subtle)] pt-12">
+            <div className="mb-6 text-center">
+              <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--dn-brand-primary-text)]">
+                Frequently Asked Questions
+              </p>
+              <h3 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[var(--dn-text-primary)]">
+                Architecture &amp; security clarity
+              </h3>
+            </div>
+
+            <div className="divide-y divide-[var(--dn-border-subtle)] overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)]">
+              {LANDING_FAQS.map((item) => {
+                const isOpen = openFaqId === item.id;
+                const panelId = `faq-panel-${item.id}`;
+                return (
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[var(--dn-bg-elevated)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--dn-border-focus)]"
+                    >
+                      <span className="text-sm font-semibold text-[var(--dn-text-primary)]">
+                        {item.q}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={`shrink-0 text-[var(--dn-text-muted)] transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-[var(--dn-brand-primary-text)]' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          id={panelId}
+                          initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                          transition={{ duration: 0.22, ease: DN_EASE }}
+                          className="overflow-hidden"
+                        >
+                          <p className="px-5 pb-4 text-xs leading-relaxed text-[var(--dn-text-secondary)] sm:text-sm">
+                            {item.a}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
     </MotionConfig>

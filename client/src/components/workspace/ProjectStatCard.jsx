@@ -1,24 +1,12 @@
-/**
- * 🎓 TEACHING MOMENT: ProjectStatCard.jsx
- *
- * WHY THIS EXISTS:
- * The 6 stats (Status, Progress, Tasks, Days Left, Stack, Updated) are displayed
- * in a uniform pill/card row — exactly like GitHub's repository stats strip or
- * Linear's project metadata bar. Each stat is identically shaped but has different
- * data. A reusable StatCard lets us render them all from a data array with zero
- * duplicate JSX.
- *
- * FUTURE BACKEND:
- * Each value will be derived from the API:
- *   project.status, project.progress, project.taskCount, project.daysLeft etc.
- */
-export default function ProjectStatCard({ label, value, valueColor = 'text-slate-800' }) {
+export default function ProjectStatCard({ label, value, valueColor = 'text-[var(--dn-text-primary)]' }) {
   return (
-    <div className="flex flex-col gap-1 border-r border-gray-100 px-5 py-3 last:border-r-0">
-      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+    <div className="flex flex-col justify-between gap-1 px-4 py-3">
+      <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
         {label}
       </span>
-      <span className={`text-sm font-bold ${valueColor}`}>{value}</span>
+      <span className={`truncate font-mono text-sm font-semibold ${valueColor}`} title={String(value)}>
+        {value}
+      </span>
     </div>
   );
 }

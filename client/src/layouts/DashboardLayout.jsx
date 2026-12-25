@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import Sidebar from '../components/dashboard/Sidebar';
 import TopNavbar from '../components/dashboard/TopNavbar';
@@ -8,7 +8,11 @@ import CommandPalette from '../components/dashboard/CommandPalette';
 import CreateProjectWizard from '../components/projects/wizard/CreateProjectWizard';
 import CreateTaskModal from '../components/tasks/CreateTaskModal';
 import { modalBackdropVariants, PageTransition } from '../components/motion';
+import { useAuth } from '../context/AuthContext';
 import { projectService } from '../services/api/projectService';
+
+const WelcomeOnboarding = lazy(() => import('../components/onboarding/WelcomeOnboarding'));
+const ONBOARDING_STORAGE_PREFIX = 'devnote.onboarding.v2';
 
 /**
  * DashboardLayout — Persistent Midnight Studio application shell.
@@ -17,10 +21,14 @@ import { projectService } from '../services/api/projectService';
  */
 export default function DashboardLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const mainRef = useRef(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [hasLoadedOnboarding, setHasLoadedOnboarding] = useState(false);
 
   // Shared authorized project cache populated either by DashboardPage or lazy palette open
   const [shellProjects, setShellProjects] = useState([]);
@@ -51,6 +59,48 @@ export default function DashboardLayout() {
     }
   }, [location.pathname]);
 
+  // Trigger first-run WelcomeOnboarding strictly on /dashboard (once per user, or ?welcome=1)
+  useEffect(() => {
+    if (!user || location.pathname !== '/dashboard') {
+      setIsOnboardingOpen(false);
+      return;
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('welcome') === '1') {
+      setIsOnboardingOpen(true);
+      setHasLoadedOnboarding(true);
+      return;
+    }
+
+    const userId = user._id || user.id || 'guest';
+    try {
+      const seen = localStorage.getItem(`${ONBOARDING_STORAGE_PREFIX}.${userId}`);
+      if (!seen) {
+        setIsOnboardingOpen(true);
+        setHasLoadedOnboarding(true);
+      }
+    } catch {
+      // Ignore restricted storage environments
+    }
+  }, [user, location.pathname, location.search]);
+
+  const dismissOnboarding = useCallback(
+    (status = 'completed') => {
+      const userId = user?._id || user?.id || 'guest';
+      try {
+        localStorage.setItem(`${ONBOARDING_STORAGE_PREFIX}.${userId}`, status);
+      } catch {
+        // Ignore restricted storage environments
+      }
+      setIsOnboardingOpen(false);
+      if (new URLSearchParams(location.search).get('welcome') === '1') {
+        navigate('/dashboard', { replace: true });
+      }
+    },
+    [user, location.search, navigate]
+  );
+
   // Lazy load authorized projects ONLY when opening palette on a non-dashboard route
   const openPalette = useCallback(async () => {
     setIsPaletteOpen(true);
@@ -69,6 +119,8 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
+      if (isOnboardingOpen) return;
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (isPaletteOpen) {
@@ -86,7 +138,7 @@ export default function DashboardLayout() {
 
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isPaletteOpen, isMobileMenuOpen, openPalette]);
+  }, [isOnboardingOpen, isPaletteOpen, isMobileMenuOpen, openPalette]);
 
   const handlePaletteCreateProject = useCallback(() => {
     if (dashboardHandlersRef.current?.openNewProject) {
@@ -186,6 +238,23 @@ export default function DashboardLayout() {
           isOpen={isShellTaskOpen}
           onClose={() => setIsShellTaskOpen(false)}
         />
+
+        {hasLoadedOnboarding && (
+          <Suspense fallback={null}>
+            <WelcomeOnboarding
+              isOpen={isOnboardingOpen}
+              userName={user?.name}
+              onSkip={() => dismissOnboarding('skipped')}
+              onComplete={() => dismissOnboarding('completed')}
+              onCreateFirstProject={() => {
+                dismissOnboarding('completed');
+                window.setTimeout(() => {
+                  handlePaletteCreateProject();
+                }, 140);
+              }}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

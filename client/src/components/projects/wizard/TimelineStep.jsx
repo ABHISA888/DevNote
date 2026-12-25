@@ -82,19 +82,19 @@ export default function TimelineStep({ projectData, onChange }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Form Fields */}
-      <div className="lg:col-span-2 space-y-5">
-        <h3 className="text-base font-bold text-slate-800">Timeline & Schedule</h3>
+      <div className="space-y-5 lg:col-span-2">
+        <h3 className="text-base font-semibold text-[var(--dn-text-primary)]">Timeline &amp; Schedule</h3>
 
         {/* Status Dropdown */}
         <div>
-          <label htmlFor="projStatus" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          <label htmlFor="projStatus" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
             Project Status
           </label>
           <select
             id="projStatus"
             value={projectData.status || 'Todo'}
             onChange={handleStatusChange}
-            className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-slate-600 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+            className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition focus:border-[var(--dn-brand-primary)]"
           >
             <option value="Todo">Todo</option>
             <option value="In Progress">In Progress</option>
@@ -106,7 +106,7 @@ export default function TimelineStep({ projectData, onChange }) {
         {/* Start Date & Deadline Date fields */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="startDate" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+            <label htmlFor="startDate" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
               Start Date
             </label>
             <div className="relative">
@@ -115,15 +115,15 @@ export default function TimelineStep({ projectData, onChange }) {
                 type="date"
                 value={projectData.startDate}
                 onChange={(e) => onChange({ startDate: e.target.value })}
-                className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-slate-600 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition focus:border-[var(--dn-brand-primary)]"
               />
-              <Calendar size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Calendar size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]" />
             </div>
           </div>
 
           <div>
-            <label htmlFor="deadline" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-              Deadline <span className="text-red-500">*</span>
+            <label htmlFor="deadline" className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
+              Deadline <span className="text-[var(--dn-status-error)]">*</span>
             </label>
             <div className="relative">
               <input
@@ -132,29 +132,31 @@ export default function TimelineStep({ projectData, onChange }) {
                 required
                 value={projectData.deadline}
                 onChange={(e) => onChange({ deadline: e.target.value })}
-                className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-slate-600 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition focus:border-[var(--dn-brand-primary)]"
               />
-              <Calendar size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Calendar size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]" />
             </div>
           </div>
         </div>
 
         {/* Reminders Toggle & Config */}
-        <div className="rounded-xl border border-gray-100 bg-slate-50/50 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BellRing size={16} className="text-primary-600" />
+        <div className="rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <BellRing size={16} className="text-[var(--dn-brand-primary-text)]" />
               <div className="flex flex-col">
-                <span className="text-xs font-bold text-slate-700">Reminders Schedule</span>
-                <span className="text-[10px] text-slate-400 font-semibold">Notify key stakeholders before deadlines approach</span>
+                <span className="text-xs font-semibold text-[var(--dn-text-primary)]">Reminders Schedule</span>
+                <span className="text-[11px] text-[var(--dn-text-muted)]">Notify team members before deadlines approach</span>
               </div>
             </div>
             {/* Toggle Switch */}
             <button
               type="button"
+              role="switch"
+              aria-checked={Boolean(projectData.reminderToggle)}
               onClick={() => onChange({ reminderToggle: !projectData.reminderToggle })}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out outline-none ${
-                projectData.reminderToggle ? 'bg-primary-600' : 'bg-gray-200'
+                projectData.reminderToggle ? 'bg-[var(--dn-brand-primary-btn)]' : 'bg-[var(--dn-bg-elevated)] border border-[var(--dn-border-default)]'
               }`}
             >
               <span
@@ -166,12 +168,12 @@ export default function TimelineStep({ projectData, onChange }) {
           </div>
 
           {projectData.reminderToggle && (
-            <div className="mt-3.5 flex items-center gap-3 border-t border-gray-200/50 pt-3 animate-in slide-in-from-top-1 duration-200">
-              <span className="text-xs font-semibold text-slate-600">Send reminder notifications:</span>
+            <div className="mt-3.5 flex items-center gap-3 border-t border-[var(--dn-border-subtle)] pt-3">
+              <span className="text-xs font-medium text-[var(--dn-text-secondary)]">Send reminder notifications:</span>
               <select
                 value={projectData.reminderDaysBefore}
-                onChange={(e) => onChange({ reminderDaysBefore: parseInt(e.target.value) })}
-                className="h-8 rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-bold text-slate-700 outline-none focus:border-primary-400"
+                onChange={(e) => onChange({ reminderDaysBefore: parseInt(e.target.value, 10) })}
+                className="h-8 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-2.5 text-xs font-semibold text-[var(--dn-text-primary)] outline-none focus:border-[var(--dn-brand-primary)]"
               >
                 <option value={1}>1 day before</option>
                 <option value={3}>3 days before</option>
@@ -184,10 +186,10 @@ export default function TimelineStep({ projectData, onChange }) {
 
         {/* Team Members Assignment (Real GitHub Search & Add) */}
         <div className="space-y-3">
-          <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-[var(--dn-text-muted)]">
             Assign Team Members (Optional)
           </label>
-          
+
           {/* GitHub Search box */}
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -196,18 +198,18 @@ export default function TimelineStep({ projectData, onChange }) {
                 placeholder="Search GitHub username to add..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-10 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] pl-9 pr-10 text-sm text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition focus:border-[var(--dn-brand-primary)]"
               />
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]" />
               {searching && (
-                <Loader2 size={15} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" />
+                <Loader2 size={15} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-[var(--dn-text-muted)]" />
               )}
             </div>
-            
+
             <select
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-600 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100 cursor-pointer"
+              className="h-10 cursor-pointer rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] px-3 text-xs font-semibold text-[var(--dn-text-primary)] outline-none transition focus:border-[var(--dn-brand-primary)]"
             >
               <option value="Viewer">Viewer</option>
               <option value="Editor">Editor</option>
@@ -216,23 +218,23 @@ export default function TimelineStep({ projectData, onChange }) {
 
           {/* Github Search Results Dropdown/Box */}
           {searchResults.length > 0 && (
-            <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-md space-y-0.5">
+            <div className="max-h-48 space-y-0.5 overflow-y-auto rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] p-1 shadow-xl">
               {searchResults.slice(0, 5).map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleAddMember(item)}
-                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="flex w-full items-center justify-between rounded-[var(--dn-radius-sm)] px-3 py-2 text-left text-xs font-medium text-[var(--dn-text-primary)] transition hover:bg-[var(--dn-bg-surface)]"
                 >
                   <div className="flex items-center gap-2">
                     <img
                       src={item.avatar_url}
                       alt={item.login}
-                      className="h-6 w-6 rounded-full bg-slate-100 border border-slate-200"
+                      className="h-6 w-6 rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)]"
                     />
                     <span>{item.login}</span>
                   </div>
-                  <span className="text-[10px] font-bold text-primary-600 bg-primary-50 px-2 py-0.5 rounded">
+                  <span className="rounded bg-[var(--dn-brand-primary-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--dn-brand-primary-text)]">
                     Add
                   </span>
                 </button>
@@ -242,8 +244,8 @@ export default function TimelineStep({ projectData, onChange }) {
 
           {/* Phase 3F: Suggested GitHub Contributors */}
           {projectData.suggestedContributors && projectData.suggestedContributors.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600 block">
+            <div className="space-y-2 rounded-[var(--dn-radius-lg)] border border-[var(--dn-brand-primary)]/25 bg-[var(--dn-brand-primary-subtle)] p-3.5">
+              <span className="block font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--dn-brand-primary-text)]">
                 Suggested from GitHub Contributors
               </span>
               <div className="flex flex-wrap gap-2">
@@ -267,20 +269,20 @@ export default function TimelineStep({ projectData, onChange }) {
                         onChange({ teamMembers: [...(projectData.teamMembers || []), newMember] });
                         toast.success(`Added @${contrib.githubUsername} to team`);
                       }}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                         isAdded
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-600 cursor-not-allowed opacity-80'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-sm'
+                          ? 'cursor-not-allowed border-emerald-500/30 bg-emerald-500/15 text-emerald-400 opacity-90'
+                          : 'border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] text-[var(--dn-text-primary)] hover:border-[var(--dn-border-strong)] hover:bg-[var(--dn-bg-elevated)]'
                       }`}
                     >
                       <img
                         src={contrib.githubAvatar}
                         alt={contrib.githubUsername}
-                        className="h-4 w-4 rounded-full border border-slate-200"
+                        className="h-4 w-4 rounded-full border border-[var(--dn-border-subtle)]"
                       />
                       <span>{contrib.githubUsername}</span>
-                      {!isAdded && <Plus size={11} className="text-slate-400" />}
-                      {isAdded && <Check size={11} className="text-emerald-500" />}
+                      {!isAdded && <Plus size={11} className="text-[var(--dn-text-muted)]" />}
+                      {isAdded && <Check size={11} className="text-emerald-400" />}
                     </button>
                   );
                 })}
@@ -290,11 +292,11 @@ export default function TimelineStep({ projectData, onChange }) {
 
           {/* Currently Added Team Members List */}
           <div className="space-y-2 pt-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--dn-text-muted)]">
               Added Team Members ({(projectData.teamMembers || []).length})
             </span>
             {(!projectData.teamMembers || projectData.teamMembers.length === 0) ? (
-              <p className="text-xs text-slate-400 font-semibold italic bg-slate-50 border border-dashed border-slate-200 rounded-lg p-4 text-center">
+              <p className="rounded-[var(--dn-radius-md)] border border-dashed border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-4 text-center text-xs text-[var(--dn-text-muted)]">
                 No team members added yet. Search a GitHub user above to invite them.
               </p>
             ) : (
@@ -302,22 +304,22 @@ export default function TimelineStep({ projectData, onChange }) {
                 {projectData.teamMembers.map((member) => (
                   <div
                     key={member.githubUsername}
-                    className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-2.5 shadow-sm"
+                    className="flex items-center justify-between rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-2.5"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={member.githubAvatar}
                         alt={member.githubUsername}
-                        className="h-7 w-7 rounded-full bg-slate-100 border border-slate-200/60"
+                        className="h-7 w-7 rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)]"
                       />
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold text-slate-700 truncate leading-snug">
+                        <p className="truncate text-xs font-semibold leading-snug text-[var(--dn-text-primary)]">
                           {member.githubUsername}
                         </p>
                         <select
                           value={member.role}
                           onChange={(e) => handleRoleChange(member.githubUsername, e.target.value)}
-                          className="text-[9px] font-bold text-primary-600 bg-primary-50 px-1 py-0.5 rounded border border-transparent hover:border-primary-200 focus:outline-none cursor-pointer mt-0.5"
+                          className="mt-0.5 cursor-pointer rounded border border-transparent bg-[var(--dn-brand-primary-subtle)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--dn-brand-primary-text)] focus:border-[var(--dn-brand-primary)] focus:outline-none"
                         >
                           <option value="Viewer">Viewer</option>
                           <option value="Editor">Editor</option>
@@ -327,8 +329,9 @@ export default function TimelineStep({ projectData, onChange }) {
                     <button
                       type="button"
                       onClick={() => handleRemoveMember(member.githubUsername)}
-                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
+                      className="rounded p-1 text-[var(--dn-text-muted)] transition hover:bg-red-500/10 hover:text-[var(--dn-status-error)]"
                       title="Remove member"
+                      aria-label={`Remove ${member.githubUsername}`}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -341,23 +344,22 @@ export default function TimelineStep({ projectData, onChange }) {
       </div>
 
       {/* Pro Tip Sidebar */}
-      <div className="flex flex-col gap-4 rounded-xl bg-primary-50/40 border border-primary-100/40 p-5 lg:col-span-1 h-fit">
+      <div className="flex h-fit flex-col gap-4 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-surface)] p-5 lg:col-span-1">
         <div className="flex items-start gap-2.5">
-          <Clock size={18} className="text-primary-600 shrink-0 mt-0.5" />
+          <Clock size={18} className="mt-0.5 shrink-0 text-[var(--dn-brand-primary-text)]" />
           <div>
-            <h4 className="text-xs font-extrabold text-primary-900 uppercase tracking-wider">Pro Tip</h4>
-            <p className="mt-1 text-[11px] leading-relaxed text-primary-700 font-medium">
-              Clear deadlines help calculate project health scores, velocity indexes, and upcoming schedule warnings automatically.
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--dn-text-primary)]">Timeline Note</h4>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+              Clear deadlines help keep task priorities aligned across your project team.
             </p>
           </div>
         </div>
 
-        <div className="mt-2 pt-3 border-t border-primary-100/60 space-y-3">
-          <h5 className="text-[10px] font-extrabold text-primary-900 uppercase tracking-widest">Velocity Insights</h5>
-          <div className="flex items-center gap-2 bg-white rounded-lg border border-primary-100 p-2.5">
-            <span className="text-[9px] font-extrabold text-primary-500 bg-primary-50 border border-primary-100 px-1.5 py-0.5 rounded uppercase">Metric</span>
-            <span className="text-[10px] font-bold text-slate-600">Calculated automatically upon task completion</span>
-          </div>
+        <div className="mt-2 space-y-2 border-t border-[var(--dn-border-subtle)] pt-3">
+          <h5 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--dn-text-muted)]">Collaborator Roles</h5>
+          <p className="text-[11px] leading-relaxed text-[var(--dn-text-secondary)]">
+            Assign <span className="font-medium text-[var(--dn-text-primary)]">Editor</span> to allow updates, or <span className="font-medium text-[var(--dn-text-primary)]">Viewer</span> for read-only access.
+          </p>
         </div>
       </div>
     </div>
