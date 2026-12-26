@@ -39,6 +39,43 @@ export default function DashboardLayout() {
   const [isShellWizardOpen, setIsShellWizardOpen] = useState(false);
   const [isShellTaskOpen, setIsShellTaskOpen] = useState(false);
 
+  // Shared navigation guard registered by active views (e.g., MyNotesPage)
+  const navigationGuardRef = useRef(null);
+
+  const registerNavigationGuard = useCallback((guardFn) => {
+    navigationGuardRef.current = guardFn || null;
+    return () => {
+      if (guardFn && navigationGuardRef.current === guardFn) {
+        navigationGuardRef.current = null;
+      }
+    };
+  }, []);
+
+  const requestShellNavigation = useCallback(
+    (targetOrAction, label = 'another page') => {
+      const run =
+        typeof targetOrAction === 'function'
+          ? targetOrAction
+          : () => {
+              if (targetOrAction && targetOrAction !== location.pathname) {
+                navigate(targetOrAction);
+              }
+            };
+
+      if (typeof targetOrAction === 'string' && targetOrAction === location.pathname) {
+        return;
+      }
+
+      if (navigationGuardRef.current) {
+        navigationGuardRef.current({ run, label });
+        return;
+      }
+
+      void run();
+    },
+    [location.pathname, navigate]
+  );
+
   const registerDashboardShell = useCallback((handlers) => {
     dashboardHandlersRef.current = handlers;
   }, []);
@@ -189,6 +226,7 @@ export default function DashboardLayout() {
           onToggle={() => setIsSidebarCollapsed((v) => !v)}
           isMobileMenuOpen={isMobileMenuOpen}
           onMobileClose={() => setIsMobileMenuOpen(false)}
+          onNavigate={requestShellNavigation}
         />
 
         {/* Main Content Column */}
@@ -196,6 +234,7 @@ export default function DashboardLayout() {
           <TopNavbar
             onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
             onOpenCommandPalette={openPalette}
+            onNavigate={requestShellNavigation}
           />
 
           <main ref={mainRef} className="relative flex-1 overflow-y-auto overflow-x-hidden">
@@ -206,10 +245,11 @@ export default function DashboardLayout() {
                     syncShellProjects,
                     registerDashboardShell,
                     openCommandPalette: openPalette,
+                    registerNavigationGuard,
                   }}
                 />
               </PageTransition>
-              <DashboardFooter />
+              <DashboardFooter onNavigate={requestShellNavigation} />
             </div>
           </main>
         </div>
@@ -221,6 +261,7 @@ export default function DashboardLayout() {
           onCreateProject={handlePaletteCreateProject}
           onImportGithub={handlePaletteImportGithub}
           onCreateTask={handlePaletteCreateTask}
+          onNavigate={requestShellNavigation}
         />
 
         <CreateProjectWizard

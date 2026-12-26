@@ -1,173 +1,250 @@
-import { useState, useMemo } from 'react';
-import toast from 'react-hot-toast';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import NotesWorkspace from '../workspace/notes/NotesWorkspace';
+import UnsavedNotesGuardModal from '../workspace/notes/UnsavedNotesGuardModal';
 
-import NotesStats from './NotesStats';
-import SearchBar from './SearchBar';
-import NewNoteButton from './NewNoteButton';
-import NotesSidebar from './NotesSidebar';
-import NoteEditor from './NoteEditor';
-import EmptyNotes from './EmptyNotes';
-import DeleteNoteModal from './DeleteNoteModal';
-
-import { MY_NOTES_DATA } from '../../constants/myNotesData';
-
+/**
+ * Global My Notes workspace integrated into DashboardLayout.
+ * Reuses Stage 3 `NotesWorkspace` (global mode) and Stage 4A `UnsavedNotesGuardModal`
+ * so all internal shell navigation (Sidebar, TopNavbar, CommandPalette, DashboardFooter)
+ * protects unsaved, failing, or active in-flight note saves before unmounting.
+ */
 export default function MyNotesPage() {
-  const [notes, setNotes] = useState(MY_NOTES_DATA);
-  const [activeNoteId, setActiveNoteId] = useState(MY_NOTES_DATA[0]?.id || null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [noteToDelete, setNoteToDelete] = useState(null);
+  const outletContext = useOutletContext();
+  const registerNavigationGuard = outletContext?.registerNavigationGuard;
 
-  // Derived state
-  const filteredNotes = useMemo(() => {
-    if (!searchQuery.trim()) return notes;
-    const q = searchQuery.toLowerCase();
-    return notes.filter(
-      (n) =>
-        (n.title && n.title.toLowerCase().includes(q)) ||
-        (n.content && n.content.toLowerCase().includes(q))
+  const notesRef = useRef(null);
+  const guardSessionRef = useRef(0);
+  const activeFlushTokenRef = useRef(0);
+  const discardRequestedRef = useRef(false);
+  const isFlushingRef = useRef(false);
+
+  const [pendingNotesInfo, setPendingNotesInfo] = useState({
+    hasPendingChanges: false,
+    pendingCount: 0,
+    pendingNotes: [],
+  });
+  const [pendingLeaveAction, setPendingLeaveAction] = useState(null);
+  const [isRetryingSave, setIsRetryingSave] = useState(false);
+  const [inFlightDiscardTrackers, setInFlightDiscardTrackers] = useState([]);
+
+  const requestProtectedNavigation = useCallback(async (action) => {
+    if (!action?.run) return;
+
+    const hasPending = Boolean(notesRef.current?.hasPendingChanges());
+    if (!hasPending) {
+      void action.run();
+      return;
+    }
+
+    if (isFlushingRef.current) return;
+    const session = ++guardSessionRef.current;
+    const flushToken = ++activeFlushTokenRef.current;
+    discardRequestedRef.current = false;
+    setInFlightDiscardTrackers([]);
+    isFlushingRef.current = true;
+    setIsRetryingSave(true);
+
+    try {
+      const flushed = await notesRef.current.flushAll();
+      if (guardSessionRef.current !== session) return;
+      if (flushed && !discardRequestedRef.current) {
+        guardSessionRef.current += 1;
+        setPendingLeaveAction(null);
+        void action.run();
+        return;
+      }
+      setPendingLeaveAction(action);
+    } finally {
+      if (activeFlushTokenRef.current === flushToken) {
+        isFlushingRef.current = false;
+        setIsRetryingSave(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!registerNavigationGuard) return undefined;
+    return registerNavigationGuard(requestProtectedNavigation);
+  }, [registerNavigationGuard, requestProtectedNavigation]);
+
+  const handleGuardRetry = useCallback(async () => {
+    if (!pendingLeaveAction || isFlushingRef.current) return;
+    const session = guardSessionRef.current;
+    const flushToken = ++activeFlushTokenRef.current;
+    discardRequestedRef.current = false;
+    setInFlightDiscardTrackers((prev) => prev.filter((t) => t.state === 'saved'));
+    isFlushingRef.current = true;
+    setIsRetryingSave(true);
+    try {
+      const flushed = await notesRef.current?.flushAll();
+      if (guardSessionRef.current !== session) return;
+      if (discardRequestedRef.current) return;
+      if (flushed) {
+        const action = pendingLeaveAction;
+        guardSessionRef.current += 1;
+        setPendingLeaveAction(null);
+        setInFlightDiscardTrackers([]);
+        void action.run();
+      }
+    } finally {
+      if (activeFlushTokenRef.current === flushToken) {
+        isFlushingRef.current = false;
+        setIsRetryingSave(false);
+      }
+    }
+  }, [pendingLeaveAction]);
+
+  const handleGuardDiscard = useCallback(() => {
+    if (!pendingLeaveAction) return;
+    if (inFlightDiscardTrackers.some((t) => t.state === 'saving')) return;
+
+    const pendingSnapshot = new Map(
+      pendingNotesInfo.pendingNotes.map((n) => [String(n.noteId), n])
     );
-  }, [notes, searchQuery]);
 
-  const activeNote = useMemo(
-    () => notes.find((n) => n.id === activeNoteId) || null,
-    [notes, activeNoteId]
+    discardRequestedRef.current = true;
+    const result = notesRef.current?.discardAllPending() || {
+      discardedIds: [],
+      skippedInFlightIds: [],
+    };
+
+    const discardedSet = new Set(result.discardedIds.map(String));
+
+    if (result.skippedInFlightIds.length > 0) {
+      setInFlightDiscardTrackers((prev) => {
+        const nextById = new Map(
+          prev.filter((item) => !discardedSet.has(item.noteId)).map((item) => [item.noteId, item])
+        );
+        result.skippedInFlightIds.forEach((rawId) => {
+          const noteId = String(rawId);
+          const match = pendingSnapshot.get(noteId);
+          nextById.set(noteId, {
+            noteId,
+            title: match?.title || nextById.get(noteId)?.title || 'Untitled Note',
+            state: 'saving',
+            error: null,
+          });
+        });
+        return Array.from(nextById.values());
+      });
+      return;
+    }
+
+    const remainingTrackers = inFlightDiscardTrackers.filter(
+      (item) => !discardedSet.has(item.noteId)
+    );
+    if (remainingTrackers.length !== inFlightDiscardTrackers.length) {
+      setInFlightDiscardTrackers(remainingTrackers);
+    }
+
+    const hasSavedInsteadOfDiscarded = remainingTrackers.some((t) => t.state === 'saved');
+    if (hasSavedInsteadOfDiscarded || notesRef.current?.hasPendingChanges()) {
+      return;
+    }
+
+    const action = pendingLeaveAction;
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    isFlushingRef.current = false;
+    setIsRetryingSave(false);
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
+    void action.run();
+  }, [pendingLeaveAction, inFlightDiscardTrackers, pendingNotesInfo.pendingNotes]);
+
+  const handleGuardContinue = useCallback(() => {
+    if (!pendingLeaveAction || isFlushingRef.current) return;
+    if (inFlightDiscardTrackers.some((t) => t.state === 'saving')) return;
+    if (notesRef.current?.hasPendingChanges()) return;
+
+    const action = pendingLeaveAction;
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
+    void action.run();
+  }, [pendingLeaveAction, inFlightDiscardTrackers]);
+
+  const handleGuardStay = useCallback(() => {
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    isFlushingRef.current = false;
+    setIsRetryingSave(false);
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingLeaveAction || inFlightDiscardTrackers.length === 0) return;
+
+    const currentMap = new Map(
+      pendingNotesInfo.pendingNotes.map((n) => [String(n.noteId), n])
+    );
+
+    setInFlightDiscardTrackers((prev) => {
+      let changed = false;
+      const next = prev.map((tracker) => {
+        const match = currentMap.get(tracker.noteId);
+        if (match) {
+          const nextTitle = match.title || tracker.title;
+          const nextState =
+            match.status === 'saving'
+              ? 'saving'
+              : match.status === 'error'
+                ? 'error'
+                : 'unsaved';
+          const nextError =
+            match.status === 'error' ? match.error || 'Failed to save changes.' : null;
+          if (
+            tracker.title !== nextTitle ||
+            tracker.state !== nextState ||
+            tracker.error !== nextError
+          ) {
+            changed = true;
+            return { noteId: tracker.noteId, title: nextTitle, state: nextState, error: nextError };
+          }
+          return tracker;
+        }
+
+        if (tracker.state === 'saving') {
+          changed = true;
+          return { ...tracker, state: 'saved', error: null };
+        }
+        return tracker;
+      });
+      return changed ? next : prev;
+    });
+  }, [pendingLeaveAction, pendingNotesInfo, inFlightDiscardTrackers.length]);
+
+  const savingInFlightNotes = useMemo(
+    () => inFlightDiscardTrackers.filter((t) => t.state === 'saving'),
+    [inFlightDiscardTrackers]
   );
 
-  const stats = useMemo(() => {
-    const total = notes.length;
-    const pinned = notes.filter((n) => n.isPinned).length;
-    const favorites = notes.filter((n) => n.isFavorite).length;
-    return [
-      { id: 'total', label: 'Total Notes', value: total, icon: 'FileText', colorClass: 'border-indigo-100 bg-indigo-50 text-indigo-600' },
-      { id: 'pinned', label: 'Pinned', value: pinned, icon: 'Pin', colorClass: 'border-slate-100 bg-slate-50 text-slate-400' },
-      { id: 'favorites', label: 'Favorites', value: favorites, icon: 'Star', colorClass: 'border-amber-100 bg-amber-50 text-amber-500' },
-      { id: 'recent', label: 'Recently Edited', value: 'Today', icon: 'Clock', colorClass: 'border-slate-100 bg-slate-50 text-slate-400' },
-    ];
-  }, [notes]);
-
-  // Handlers
-  const handleSelectNote = (note) => {
-    setActiveNoteId(note.id);
-  };
-
-  const handleCreateNote = () => {
-    const newNote = {
-      id: `note-${Date.now()}`,
-      title: '',
-      content: '',
-      lastEdited: 'Just now',
-      isPinned: false,
-      isFavorite: false,
-      tags: [],
-    };
-    setNotes([newNote, ...notes]);
-    setActiveNoteId(newNote.id);
-    setSearchQuery('');
-  };
-
-  const handleUpdateNote = (updatedNote) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === updatedNote.id ? { ...updatedNote, lastEdited: 'Just now' } : n))
-    );
-  };
-
-  const handleTogglePin = () => {
-    if (!activeNote) return;
-    handleUpdateNote({ ...activeNote, isPinned: !activeNote.isPinned });
-  };
-
-  const handleToggleFavorite = () => {
-    if (!activeNote) return;
-    handleUpdateNote({ ...activeNote, isFavorite: !activeNote.isFavorite });
-  };
-
-  const handleDuplicate = () => {
-    if (!activeNote) return;
-    const duplicate = {
-      ...activeNote,
-      id: `note-${Date.now()}`,
-      title: `${activeNote.title || 'Untitled'} (Copy)`,
-      lastEdited: 'Just now',
-    };
-    setNotes([duplicate, ...notes]);
-    setActiveNoteId(duplicate.id);
-    toast.success('Note duplicated');
-  };
-
-  const handleDeleteRequest = () => {
-    if (!activeNote) return;
-    setNoteToDelete(activeNote);
-    setDeleteModalOpen(true);
-  };
-
-  const confirmDelete = () => {
-    if (!noteToDelete) return;
-    setNotes((prev) => prev.filter((n) => n.id !== noteToDelete.id));
-    
-    // Auto-select another note
-    if (activeNoteId === noteToDelete.id) {
-      const remaining = notes.filter((n) => n.id !== noteToDelete.id);
-      setActiveNoteId(remaining.length > 0 ? remaining[0].id : null);
-    }
-    
-    setDeleteModalOpen(false);
-    setNoteToDelete(null);
-    toast.success('Note deleted');
-  };
+  const savedInFlightNotes = useMemo(
+    () => inFlightDiscardTrackers.filter((t) => t.state === 'saved'),
+    [inFlightDiscardTrackers]
+  );
 
   return (
-    <div className="mx-auto max-w-[1400px] w-full px-4 pt-6 pb-2 sm:px-6 lg:px-8 flex flex-col h-[calc(100vh-64px)] max-h-[calc(100vh-64px)] overflow-hidden">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between shrink-0">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-800">My Notes</h2>
-          <p className="mt-0.5 text-xs font-medium text-slate-400">
-            Capture ideas, reminders and personal developer notes.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <SearchBar value={searchQuery} onChange={setSearchQuery} />
-          <NewNoteButton onClick={handleCreateNote} />
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <NotesWorkspace ref={notesRef} onPendingStateChange={setPendingNotesInfo} />
 
-      {/* Stats */}
-      <div className="shrink-0">
-        <NotesStats stats={stats} />
-      </div>
-
-      {/* Main Content Area - Fill remaining height */}
-      <div className="flex flex-col lg:flex-row flex-1 gap-6 min-h-0 overflow-hidden pb-4">
-        {/* Left Sidebar - Notes List */}
-        <NotesSidebar
-          notes={filteredNotes}
-          activeNoteId={activeNoteId}
-          onSelectNote={handleSelectNote}
-        />
-
-        {/* Right Panel - Note Editor */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {activeNote ? (
-            <NoteEditor
-              note={activeNote}
-              onChange={handleUpdateNote}
-              onDelete={handleDeleteRequest}
-              onDuplicate={handleDuplicate}
-              onTogglePin={handleTogglePin}
-              onToggleFavorite={handleToggleFavorite}
-            />
-          ) : (
-            <EmptyNotes onAdd={notes.length === 0 ? handleCreateNote : null} />
-          )}
-        </div>
-      </div>
-
-      {/* Delete Confirmation Modal */}
-      <DeleteNoteModal
-        open={deleteModalOpen}
-        onClose={() => setDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
+      <UnsavedNotesGuardModal
+        isOpen={Boolean(pendingLeaveAction)}
+        pendingNotes={pendingNotesInfo.pendingNotes}
+        savedInFlightNotes={savedInFlightNotes}
+        savingInFlightNotes={savingInFlightNotes}
+        destinationLabel={pendingLeaveAction?.label || 'leave Notes'}
+        isRetrying={isRetryingSave}
+        onRetry={handleGuardRetry}
+        onDiscard={handleGuardDiscard}
+        onContinue={handleGuardContinue}
+        onStay={handleGuardStay}
       />
     </div>
   );

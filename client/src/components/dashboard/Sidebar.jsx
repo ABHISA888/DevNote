@@ -1,4 +1,4 @@
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { SIDEBAR_NAV } from '../../constants/dashboardData';
@@ -10,9 +10,19 @@ export default function Sidebar({
   onToggle,
   isMobileMenuOpen,
   onMobileClose,
+  onNavigate,
 }) {
+  const location = useLocation();
   const workspaceLinks = SIDEBAR_NAV.filter((item) => item.id !== 'settings');
   const systemLinks = SIDEBAR_NAV.filter((item) => item.id === 'settings');
+
+  const handleLinkClick = (e, path, label) => {
+    onMobileClose?.();
+    if (onNavigate && location.pathname !== path) {
+      e.preventDefault();
+      onNavigate(path, label);
+    }
+  };
 
   const renderNavItem = (item, collapsedView, scope) => {
     const Icon = item.icon;
@@ -20,7 +30,7 @@ export default function Sidebar({
       <NavLink
         key={item.id}
         to={item.path}
-        onClick={onMobileClose}
+        onClick={(e) => handleLinkClick(e, item.path, item.label)}
         title={collapsedView ? item.label : undefined}
         className={({ isActive }) =>
           `dn-nav-item group relative flex h-9 items-center rounded-[var(--dn-radius-md)] px-2.5 text-[13px] transition-colors duration-[var(--dn-motion-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)] ${
@@ -116,6 +126,7 @@ export default function Sidebar({
         >
           <Link
             to="/dashboard"
+            onClick={(e) => handleLinkClick(e, '/dashboard', 'Dashboard')}
             className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             aria-label="DevNote dashboard"
           >
@@ -165,7 +176,7 @@ export default function Sidebar({
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--dn-border-subtle)] px-4">
               <Link
                 to="/dashboard"
-                onClick={onMobileClose}
+                onClick={(e) => handleLinkClick(e, '/dashboard', 'Dashboard')}
                 className="inline-flex items-center rounded-[var(--dn-radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
                 aria-label="DevNote dashboard"
               >

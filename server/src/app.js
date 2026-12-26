@@ -7,6 +7,7 @@ const projectRoutes = require('./routes/projectRoutes');
 const authRoutes = require('./routes/authRoutes');
 const githubRoutes = require('./routes/github.routes');
 const noteRoutes = require('./routes/noteRoutes');
+const globalNoteRoutes = require('./routes/globalNoteRoutes');
 const envVarRoutes = require('./routes/envVarRoutes');
 
 const taskRoutes = require('./routes/taskRoutes');
@@ -75,6 +76,7 @@ const workspaceRoutes = require('./routes/workspaceRoutes');
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/projects/:projectId/notes', noteRoutes);
+app.use('/api/notes', globalNoteRoutes);
 app.use('/api/projects/:projectId/envvars', envVarRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/github', githubRoutes);
