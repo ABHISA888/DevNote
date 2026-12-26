@@ -1,23 +1,32 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { X, Pencil, Calendar } from 'lucide-react';
+import { X, Calendar, Tag, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { projectService } from '../../services/api/projectService';
 import { taskService } from '../../services/api/taskService';
 import GitHubAssigneeSearch from './GitHubAssigneeSearch';
 import { modalBackdropVariants, modalPanelVariants } from '../motion';
+import {
+  TASK_COLUMNS,
+  TASK_PRIORITIES,
+  normalizeTaskStatus,
+  getNextProgressForStatus,
+  extractTaskAssignees,
+} from './taskUtils';
 
 /**
- * 🎓 TEACHING MOMENT: CreateTaskModal with Multi-Assignee GitHub Integration
- * 
- * Reuses the extracted `GitHubAssigneeSearch` component to manage multi-assignee selection.
- * Handles ESC keyboard shortcuts, backdrop dismissals, and sending `assignees` array payloads.
+ * CreateTaskModal — Midnight Studio create & edit task dialog.
+ * Supports project association, priority, canonical workflow status, due date,
+ * persisted labels tags, progress slider, and GitHub multi-assignee selection.
  */
-
-const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
-const STATUSES = ['Todo', 'In Progress', 'Review', 'Completed'];
-
-export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEdit = null }) {
+export default function CreateTaskModal({
+  isOpen,
+  onClose,
+  onTaskSaved,
+  taskToEdit = null,
+  defaultProjectId = null,
+  defaultStatus = 'Todo',
+}) {
   const [title, setTitle] = useState('');
   const [projectId, setProjectId] = useState('');
   const [projects, setProjects] = useState([]);
@@ -26,15 +35,19 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
   const [dueDate, setDueDate] = useState('');
   const [progress, setProgress] = useState(0);
   const [description, setDescription] = useState('');
+  const [labels, setLabels] = useState([]);
+  const [labelInput, setLabelInput] = useState('');
   const [assignees, setAssignees] = useState([]);
   const [loading, setLoading] = useState(false);
   const previousFocusRef = useRef(null);
 
-  // Close on ESC key press (guarded while submitting) and restore trigger focus
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement;
-    } else if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+    } else if (
+      previousFocusRef.current &&
+      typeof previousFocusRef.current.focus === 'function'
+    ) {
       const target = previousFocusRef.current;
       previousFocusRef.current = null;
       requestAnimationFrame(() => {
@@ -58,72 +71,64 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
       const res = await projectService.getProjects();
       const list = res.data || res.projects || [];
       setProjects(list);
-      if (list.length > 0 && !projectId) {
-        setProjectId(list[0]._id || list[0].id);
-      }
+      setProjectId((prev) => {
+        if (prev) return prev;
+        if (defaultProjectId) return defaultProjectId;
+        return list.length > 0 ? list[0]._id || list[0].id : '';
+      });
     } catch (err) {
       console.error('Failed to load projects for dropdown:', err);
     }
-  }, [projectId]);
+  }, [defaultProjectId]);
 
-  // Load Projects and Populate Form
   useEffect(() => {
-    if (isOpen) {
-      fetchProjects();
-      if (taskToEdit) {
-        setTitle(taskToEdit.title || taskToEdit.name || '');
-        setProjectId(taskToEdit.project?._id || taskToEdit.project || '');
-        setPriority(taskToEdit.priority || 'Medium');
-        setStatus(taskToEdit.status || 'Todo');
-        setDueDate(taskToEdit.dueDate ? new Date(taskToEdit.dueDate).toISOString().split('T')[0] : '');
-        setProgress(typeof taskToEdit.progress === 'number' ? taskToEdit.progress : (taskToEdit.status === 'Completed' ? 100 : 0));
-        setDescription(taskToEdit.description || '');
+    if (!isOpen) return;
 
-        if (Array.isArray(taskToEdit.assignees) && taskToEdit.assignees.length > 0) {
-          setAssignees(
-            taskToEdit.assignees.map((a) => {
-              const uname = a.githubUsername || a.username || a.login || '';
-              const av = a.githubAvatar || a.avatar || a.avatar_url || '';
-              const pr = a.githubProfile || a.profile || a.html_url || '';
-              return {
-                githubUsername: uname,
-                githubAvatar: av,
-                githubProfile: pr,
-                username: uname,
-                avatar: av,
-                profile: pr,
-              };
-            })
-          );
-        } else if (taskToEdit.githubUsername) {
-          const uname = taskToEdit.githubUsername;
-          const av = taskToEdit.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${uname}`;
-          const pr = taskToEdit.githubProfile || `https://github.com/${uname}`;
-          setAssignees([
-            {
-              githubUsername: uname,
-              githubAvatar: av,
-              githubProfile: pr,
-              username: uname,
-              avatar: av,
-              profile: pr,
-            },
-          ]);
-        } else {
-          setAssignees([]);
-        }
-      } else {
-        // Reset form for creation
-        setTitle('');
-        setPriority('Medium');
-        setStatus('Todo');
-        setDueDate('');
-        setProgress(0);
-        setDescription('');
-        setAssignees([]);
-      }
+    fetchProjects();
+    if (taskToEdit) {
+      const canonical = normalizeTaskStatus(taskToEdit.status);
+      setTitle(taskToEdit.title || taskToEdit.name || '');
+      setProjectId(taskToEdit.project?._id || taskToEdit.project || defaultProjectId || '');
+      setPriority(taskToEdit.priority || 'Medium');
+      setStatus(canonical);
+      setDueDate(
+        taskToEdit.dueDate
+          ? new Date(taskToEdit.dueDate).toISOString().split('T')[0]
+          : ''
+      );
+      setProgress(
+        typeof taskToEdit.progress === 'number'
+          ? taskToEdit.progress
+          : canonical === 'Completed'
+            ? 100
+            : 0
+      );
+      setDescription(taskToEdit.description || '');
+      setLabels(
+        Array.isArray(taskToEdit.labels)
+          ? taskToEdit.labels.map((l) => String(l).trim()).filter(Boolean)
+          : []
+      );
+      setLabelInput('');
+      setAssignees(extractTaskAssignees(taskToEdit));
+    } else {
+      const canonicalDefault = normalizeTaskStatus(defaultStatus);
+      setTitle('');
+      setProjectId(defaultProjectId || '');
+      setPriority('Medium');
+      setStatus(canonicalDefault);
+      setDueDate('');
+      setProgress(
+        canonicalDefault === 'Completed'
+          ? 100
+          : getNextProgressForStatus(canonicalDefault, 0)
+      );
+      setDescription('');
+      setLabels([]);
+      setLabelInput('');
+      setAssignees([]);
     }
-  }, [isOpen, taskToEdit, fetchProjects]);
+  }, [isOpen, taskToEdit, defaultProjectId, defaultStatus, fetchProjects]);
 
   const handleAddAssignee = (user) => {
     setAssignees((prev) => [...prev, user]);
@@ -133,9 +138,41 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
     setAssignees((prev) =>
       prev.filter(
         (a) =>
-          (a.githubUsername || a.username || a.login || '').toLowerCase() !== (username || '').toLowerCase()
+          (a.githubUsername || a.username || a.login || '').toLowerCase() !==
+          (username || '').toLowerCase()
       )
     );
+  };
+
+  const appendLabel = (raw) => {
+    const clean = String(raw || '')
+      .replace(/,/g, '')
+      .trim()
+      .slice(0, 30);
+    if (!clean) return;
+    setLabels((prev) => {
+      if (prev.length >= 10) return prev;
+      if (prev.some((existing) => existing.toLowerCase() === clean.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, clean];
+    });
+    setLabelInput('');
+  };
+
+  const handleLabelKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      if (labelInput.trim()) {
+        e.preventDefault();
+        appendLabel(labelInput);
+      }
+    } else if (e.key === 'Backspace' && !labelInput && labels.length > 0) {
+      setLabels((prev) => prev.slice(0, -1));
+    }
+  };
+
+  const handleRemoveLabel = (targetLabel) => {
+    setLabels((prev) => prev.filter((item) => item !== targetLabel));
   };
 
   const handleBackdropClick = (e) => {
@@ -147,7 +184,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
     if (loading) return;
 
     if (!title.trim()) {
-      toast.error('Please provide a task name.');
+      toast.error('Please provide a task title.');
       return;
     }
 
@@ -159,6 +196,14 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
     setLoading(true);
 
     try {
+      const pendingLabel = labelInput.replace(/,/g, '').trim().slice(0, 30);
+      const finalLabels =
+        pendingLabel &&
+        labels.length < 10 &&
+        !labels.some((l) => l.toLowerCase() === pendingLabel.toLowerCase())
+          ? [...labels, pendingLabel]
+          : labels;
+
       const formattedAssignees = assignees.map((a) => {
         const u = (a.githubUsername || a.username || a.login || '').trim();
         const av = (a.githubAvatar || a.avatar || a.avatar_url || '').trim();
@@ -181,15 +226,16 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
         dueDate: dueDate || null,
         progress: Number(progress) || 0,
         description: description.trim(),
+        labels: finalLabels,
         assignees: formattedAssignees,
       };
 
-      if (taskToEdit?._id) {
-        await taskService.updateTask(taskToEdit._id, payload);
-        toast.success('Task updated successfully!');
+      if (taskToEdit?._id || taskToEdit?.id) {
+        await taskService.updateTask(taskToEdit._id || taskToEdit.id, payload);
+        toast.success('Task updated successfully.');
       } else {
         await taskService.createTask(payload);
-        toast.success('Task created successfully!');
+        toast.success('Task created successfully.');
       }
 
       if (onTaskSaved) onTaskSaved();
@@ -216,7 +262,7 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
             aria-modal="true"
             aria-label={taskToEdit ? 'Edit Task' : 'Create New Task'}
             onClick={handleBackdropClick}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--dn-bg-overlay,rgba(8,9,13,0.68))] p-4 backdrop-blur-sm"
           >
             <motion.div
               key="create-task-panel"
@@ -224,16 +270,18 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
               initial="initial"
               animate="animate"
               exit="exit"
-              className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
+              className="relative w-full max-w-xl overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-lg)]"
             >
               {/* Header */}
-              <div className="flex items-start justify-between border-b border-gray-100 px-6 py-5">
+              <div className="flex items-start justify-between border-b border-[var(--dn-border-subtle)] px-6 py-4">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800">
+                  <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--dn-text-primary)]">
                     {taskToEdit ? 'Edit Task' : 'Create New Task'}
                   </h2>
-                  <p className="mt-0.5 text-xs font-medium text-primary-500">
-                    {taskToEdit ? 'Update task details and assignees in MongoDB' : 'Add a new task to one of your projects'}
+                  <p className="mt-0.5 text-xs text-[var(--dn-text-muted)]">
+                    {taskToEdit
+                      ? 'Update task details, labels, schedule, and assignees.'
+                      : 'Add a deliverable to your project workflow.'}
                   </p>
                 </div>
                 <button
@@ -241,165 +289,274 @@ export default function CreateTaskModal({ isOpen, onClose, onTaskSaved, taskToEd
                   disabled={loading}
                   onClick={() => !loading && onClose()}
                   aria-label="Close modal"
-                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+                  className="rounded-[var(--dn-radius-md)] p-1.5 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="max-h-[72vh] overflow-y-auto px-6 py-5 space-y-4">
-          
-          {/* Task Name */}
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">Task Name *</label>
-            <div className="relative">
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Design Login UI"
-                required
-                className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 pr-9 text-sm font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
-              />
-              <Pencil size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            </div>
-          </div>
-
-          {/* Project & Due Date */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Project *</label>
-              <div className="relative">
-                <select
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  required
-                  className="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
-                >
-                  {projects.length === 0 ? (
-                    <option value="">No projects available</option>
-                  ) : (
-                    projects.map((p) => (
-                      <option key={p._id || p.id} value={p._id || p.id}>
-                        {p.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                    <path d="M2 3.5L5 6.5L8 3.5" stroke="#94a3b8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
+              {/* Form Body */}
+              <form
+                onSubmit={handleSubmit}
+                className="max-h-[75vh] space-y-4 overflow-y-auto px-6 py-5"
+              >
+                {/* Task Title */}
+                <div>
+                  <label
+                    htmlFor="task-title-input"
+                    className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                  >
+                    Task Title *
+                  </label>
+                  <input
+                    id="task-title-input"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Implement OAuth token refresh"
+                    required
+                    className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-sm font-medium text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                  />
                 </div>
-              </div>
-            </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Due Date</label>
-              <div className="relative">
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                {/* Project & Due Date */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="task-project-select"
+                      className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                    >
+                      Project *
+                    </label>
+                    <select
+                      id="task-project-select"
+                      value={projectId}
+                      onChange={(e) => setProjectId(e.target.value)}
+                      required
+                      disabled={Boolean(taskToEdit)}
+                      className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)] disabled:cursor-not-allowed disabled:opacity-65"
+                    >
+                      {projects.length === 0 ? (
+                        <option value="">No projects available</option>
+                      ) : (
+                        projects.map((p) => (
+                          <option key={p._id || p.id} value={p._id || p.id}>
+                            {p.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="task-due-date-input"
+                      className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                    >
+                      Due Date
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="task-due-date-input"
+                        type="date"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 pr-9 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                      />
+                      <Calendar
+                        size={14}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Priority & Workflow Status */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="task-priority-select"
+                      className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                    >
+                      Priority
+                    </label>
+                    <select
+                      id="task-priority-select"
+                      value={priority}
+                      onChange={(e) => setPriority(e.target.value)}
+                      className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                    >
+                      {TASK_PRIORITIES.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="task-status-select"
+                      className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                    >
+                      Status
+                    </label>
+                    <select
+                      id="task-status-select"
+                      value={status}
+                      onChange={(e) => {
+                        const s = e.target.value;
+                        setStatus(s);
+                        setProgress((prev) => getNextProgressForStatus(s, prev));
+                      }}
+                      className="h-10 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-xs font-medium text-[var(--dn-text-primary)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                    >
+                      {TASK_COLUMNS.map((col) => (
+                        <option key={col.status} value={col.status}>
+                          {col.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Labels / Tags */}
+                <div>
+                  <label
+                    htmlFor="task-label-input"
+                    className="mb-1.5 flex items-center justify-between text-xs font-medium text-[var(--dn-text-secondary)]"
+                  >
+                    <span>Labels</span>
+                    <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                      {labels.length}/10
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Tag
+                        size={13}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]"
+                      />
+                      <input
+                        id="task-label-input"
+                        type="text"
+                        value={labelInput}
+                        onChange={(e) => setLabelInput(e.target.value)}
+                        onKeyDown={handleLabelKeyDown}
+                        placeholder="Add tag (press Enter or comma)..."
+                        className="h-9 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] pl-8 pr-3 text-xs font-medium text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => appendLabel(labelInput)}
+                      disabled={!labelInput.trim() || labels.length >= 10}
+                      className="inline-flex h-9 items-center gap-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-subtle)] disabled:opacity-40"
+                    >
+                      <Plus size={13} aria-hidden="true" />
+                      Add
+                    </button>
+                  </div>
+                  {labels.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {labels.map((label) => (
+                        <span
+                          key={label}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] py-0.5 pl-2.5 pr-1.5 font-mono text-[11px] font-medium text-[var(--dn-text-secondary)]"
+                        >
+                          {label}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLabel(label)}
+                            aria-label={`Remove label ${label}`}
+                            className="rounded-full p-0.5 text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-status-danger)]"
+                          >
+                            <X size={11} aria-hidden="true" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* GitHub Multi-Assignee Search */}
+                <GitHubAssigneeSearch
+                  assignees={assignees}
+                  onAddAssignee={handleAddAssignee}
+                  onRemoveAssignee={handleRemoveAssignee}
                 />
-                <Calendar size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              </div>
-            </div>
-          </div>
 
-          {/* Priority & Status */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Priority</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                className="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            </div>
+                {/* Progress */}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="task-progress-range"
+                      className="text-xs font-medium text-[var(--dn-text-secondary)]"
+                    >
+                      Progress
+                    </label>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--dn-brand-primary-text)]">
+                      {progress}%
+                    </span>
+                  </div>
+                  <input
+                    id="task-progress-range"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={progress}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setProgress(val);
+                      if (val === 100) setStatus('Completed');
+                    }}
+                    className="h-2 w-full cursor-pointer rounded-lg bg-[var(--dn-bg-muted)] accent-[var(--dn-brand-primary)]"
+                  />
+                </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Status</label>
-              <select
-                value={status}
-                onChange={(e) => {
-                  const s = e.target.value;
-                  setStatus(s);
-                  if (s === 'Completed') setProgress(100);
-                }}
-                className="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+                {/* Description */}
+                <div>
+                  <label
+                    htmlFor="task-description-input"
+                    className="mb-1.5 block text-xs font-medium text-[var(--dn-text-secondary)]"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="task-description-input"
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Scope, acceptance criteria, and implementation notes..."
+                    className="w-full resize-y rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 py-2 text-xs leading-relaxed text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
+                  />
+                </div>
 
-          {/* GitHub Multi-Assignee Search Component */}
-          <GitHubAssigneeSearch
-            assignees={assignees}
-            onAddAssignee={handleAddAssignee}
-            onRemoveAssignee={handleRemoveAssignee}
-          />
-
-          {/* Progress (0-100) */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700">Progress (%)</label>
-              <span className="text-xs font-bold text-primary-600">{progress}%</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={progress}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setProgress(val);
-                if (val === 100) setStatus('Completed');
-              }}
-              className="h-2 w-full cursor-pointer accent-primary-600 bg-gray-200 rounded-lg"
-            />
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">Description</label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Task details and instructions..."
-              className="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-slate-700 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
-            />
-          </div>
-
-            {/* Footer Actions */}
-            <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => !loading && onClose()}
-                className="rounded-lg border border-gray-200 bg-white px-5 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-lg bg-primary-600 px-6 py-2 text-sm font-bold text-white shadow-md shadow-primary-600/20 transition hover:bg-primary-700 active:scale-95 disabled:opacity-50"
-              >
-                {loading ? 'Saving...' : taskToEdit ? 'Save Changes' : 'Create Task'}
-              </button>
-            </div>
-          </form>
+                {/* Footer Actions */}
+                <div className="flex items-center justify-end gap-2.5 border-t border-[var(--dn-border-subtle)] pt-4">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => !loading && onClose()}
+                    className="rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-4 py-2 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-subtle)] disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="rounded-[var(--dn-radius-md)] bg-[var(--dn-brand-primary-btn)] px-5 py-2 text-xs font-semibold text-[var(--dn-brand-primary-fg)] transition-colors hover:bg-[var(--dn-brand-primary-hover)] disabled:opacity-50"
+                  >
+                    {loading
+                      ? 'Saving...'
+                      : taskToEdit
+                        ? 'Save Changes'
+                        : 'Create Task'}
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </motion.div>
         )}

@@ -1,59 +1,93 @@
+import { useEffect } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AlertTriangle } from 'lucide-react';
+import { modalBackdropVariants, modalPanelVariants } from '../motion';
 
-export default function DeleteTaskModal({ isOpen, task, onClose, onConfirm }) {
-  if (!isOpen || !task) return null;
+export default function DeleteTaskModal({
+  isOpen,
+  task,
+  loading = false,
+  onClose,
+  onConfirm,
+}) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !loading) onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, loading, onClose]);
 
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
-  };
+  const taskId = task?._id || task?.id;
+  const taskTitle = task?.title || task?.name || 'this task';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-      style={{ animation: 'fadeIn 150ms ease' }}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl bg-white shadow-2xl shadow-slate-900/20"
-        style={{ animation: 'scaleIn 150ms ease' }}
-      >
-        {/* Icon + Title */}
-        <div className="flex flex-col items-center px-6 pt-8 pb-4 text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
-            <AlertTriangle size={26} className="text-red-500" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-800">Delete Task?</h2>
-          <p className="mt-2 text-sm text-slate-500">
-            <span className="font-semibold text-slate-700">"{task.name}"</span> will be permanently removed.
-            This action cannot be undone.
-          </p>
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center justify-center gap-3 border-t border-gray-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-lg border border-gray-200 bg-white py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {isOpen && task && (
+          <motion.div
+            key="delete-task-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-task-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !loading) onClose?.();
+            }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--dn-bg-overlay)] p-4 backdrop-blur-sm"
           >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => { onConfirm(task.id); onClose(); }}
-            className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-bold text-white shadow-md shadow-red-600/20 transition hover:bg-red-700 active:scale-95"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
+            <motion.div
+              key="delete-task-panel"
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="w-full max-w-sm overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] shadow-[var(--dn-shadow-md)]"
+            >
+              <div className="flex flex-col items-center px-6 pb-5 pt-7 text-center">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--dn-status-danger-border)] bg-[var(--dn-status-danger-bg)] text-[var(--dn-status-danger)]">
+                  <AlertTriangle size={22} aria-hidden="true" />
+                </div>
+                <h2
+                  id="delete-task-title"
+                  className="text-base font-semibold tracking-[-0.02em] text-[var(--dn-text-primary)]"
+                >
+                  Delete Task?
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--dn-text-secondary)]">
+                  <span className="font-semibold text-[var(--dn-text-primary)]">
+                    &ldquo;{taskTitle}&rdquo;
+                  </span>{' '}
+                  will be permanently removed. This action cannot be undone.
+                </p>
+              </div>
 
-      <style>{`
-        @keyframes fadeIn  { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes scaleIn { from { opacity: 0; transform: scale(0.95) } to { opacity: 1; transform: scale(1) } }
-      `}</style>
-    </div>
+              <div className="flex items-center gap-2.5 border-t border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)]/60 px-5 py-3.5">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={onClose}
+                  className="flex-1 rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] py-2 text-xs font-medium text-[var(--dn-text-primary)] transition-colors hover:bg-[var(--dn-bg-elevated)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onConfirm?.(taskId)}
+                  className="flex-1 rounded-[var(--dn-radius-md)] bg-[var(--dn-status-danger)] py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-status-danger)]"
+                >
+                  {loading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

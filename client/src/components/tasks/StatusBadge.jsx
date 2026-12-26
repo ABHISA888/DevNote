@@ -1,33 +1,44 @@
-import { CheckCircle2, Clock, AlertCircle } from 'lucide-react';
-
-/**
- * 🎓 TEACHING MOMENT: StatusBadge.jsx
- * Visual indicators for task status transitions (Todo, In Progress, Review, Completed).
- */
+import { CheckCircle2, Circle, Clock3, Eye } from 'lucide-react';
+import { normalizeTaskStatus } from './taskUtils';
 
 const CONFIG = {
-  TODO:        { label: 'TODO',        classes: 'bg-slate-50 text-slate-500 border-slate-200', icon: '⊟' },
-  IN_PROGRESS: { label: 'IN PROGRESS', classes: 'bg-indigo-50 text-indigo-600 border-indigo-200', icon: '↺' },
-  REVIEW:      { label: 'REVIEW',      classes: 'bg-amber-50 text-amber-600 border-amber-200', icon: '👁' },
-  COMPLETED:   { label: 'COMPLETED',   classes: 'bg-emerald-50 text-emerald-600 border-emerald-200', isCheck: true },
+  Todo: {
+    label: 'To Do',
+    classes:
+      'border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)]',
+    Icon: Circle,
+  },
+  'In Progress': {
+    label: 'In Progress',
+    classes:
+      'border-[var(--dn-brand-primary)]/35 bg-[var(--dn-brand-primary-subtle)] text-[var(--dn-brand-primary-text)]',
+    Icon: Clock3,
+  },
+  Review: {
+    label: 'In Review',
+    classes:
+      'border-[var(--dn-status-warning-border)] bg-[var(--dn-status-warning-bg)] text-[var(--dn-status-warning)]',
+    Icon: Eye,
+  },
+  Completed: {
+    label: 'Done',
+    classes:
+      'border-[var(--dn-status-success-border)] bg-[var(--dn-status-success-bg)] text-[var(--dn-status-success)]',
+    Icon: CheckCircle2,
+  },
 };
 
 export default function StatusBadge({ status }) {
-  const normalized = (status || 'Todo').toUpperCase().replace(/\s+/g, '_');
-  let key = normalized;
-  if (normalized === 'DONE') key = 'COMPLETED';
-  if (normalized === 'IN_REVIEW') key = 'REVIEW';
-
-  const cfg = CONFIG[key] ?? CONFIG.TODO;
+  const canonical = normalizeTaskStatus(status);
+  const cfg = CONFIG[canonical] || CONFIG.Todo;
+  const Icon = cfg.Icon;
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${cfg.classes}`}>
-      {cfg.isCheck ? (
-        <CheckCircle2 size={11} strokeWidth={2.5} />
-      ) : (
-        <span className="text-xs leading-none opacity-70">{cfg.icon}</span>
-      )}
-      {cfg.label}
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--dn-radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em] ${cfg.classes}`}
+    >
+      <Icon size={10} strokeWidth={2.2} aria-hidden="true" />
+      <span>{cfg.label}</span>
     </span>
   );
 }
