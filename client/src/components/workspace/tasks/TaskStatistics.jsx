@@ -1,16 +1,72 @@
-export default function TaskStatistics({ stats }) {
-  // Ensure we display Total Tasks, Todo, In Progress, Review, Completed
+export default function TaskStatistics({
+  total = 0,
+  completed = 0,
+  overdue = 0,
+  inProgress = 0,
+  review = 0,
+}) {
+  const completionPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+  const items = [
+    {
+      id: 'total',
+      label: 'Total',
+      value: total,
+      tone: 'text-[var(--dn-text-primary)]',
+    },
+    {
+      id: 'active',
+      label: 'Active',
+      value: inProgress + review,
+      tone: 'text-[var(--dn-text-primary)]',
+    },
+    {
+      id: 'overdue',
+      label: 'Overdue',
+      value: overdue,
+      tone: overdue > 0 ? 'text-[var(--dn-status-danger)]' : 'text-[var(--dn-text-muted)]',
+    },
+    {
+      id: 'done',
+      label: 'Done',
+      value: completed,
+      tone: 'text-[var(--dn-status-success)]',
+    },
+    {
+      id: 'progress',
+      label: 'Completion',
+      value: `${completionPct}%`,
+      tone: 'text-[var(--dn-brand-primary-text)]',
+      showBar: true,
+      spanMobileFull: true,
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-      {stats.map((stat) => (
-        <div 
-          key={stat.id}
-          className="flex flex-col items-center justify-center rounded-lg border border-gray-200 bg-white p-3 shadow-sm"
+    <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--dn-radius-xl)] border border-[var(--dn-border-subtle)] bg-[var(--dn-border-subtle)] sm:grid-cols-5">
+      {items.map((item) => (
+        <div
+          key={item.id}
+          className={`flex flex-col justify-center bg-[var(--dn-bg-surface)] px-4 py-3 ${
+            item.spanMobileFull ? 'col-span-2 sm:col-span-1' : ''
+          }`}
         >
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">{stat.label}</span>
-          <span className={`text-2xl font-extrabold ${stat.valueColor || 'text-slate-800'}`}>
-            {stat.value}
+          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--dn-text-muted)]">
+            {item.label}
           </span>
+          <div className="mt-1 flex items-center gap-2.5">
+            <span className={`font-mono text-lg font-semibold tabular-nums ${item.tone}`}>
+              {item.value}
+            </span>
+            {item.showBar && (
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--dn-bg-muted)]">
+                <div
+                  className="h-full rounded-full bg-[var(--dn-brand-primary)] transition-all duration-300"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       ))}
     </div>

@@ -1,59 +1,69 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-/**
- * 🎓 TEACHING MOMENT: TaskProgressBar.jsx
- * Dynamic progress bar with inline edit capability (0-100%).
- */
-export default function TaskProgressBar({ progress = 0, onUpdateProgress }) {
+export default function TaskProgressBar({ progress = 0, onUpdateProgress, readOnly = false }) {
   const [isEditing, setIsEditing] = useState(false);
   const [val, setVal] = useState(progress);
 
+  useEffect(() => {
+    setVal(progress);
+  }, [progress]);
+
   const numVal = Math.min(100, Math.max(0, Number(val) || 0));
   const isDone = numVal === 100;
-  const barColor = isDone ? 'bg-emerald-500' : 'bg-primary-600';
+  const barColor = isDone ? 'bg-[var(--dn-status-success)]' : 'bg-[var(--dn-brand-primary)]';
+  const editable = !readOnly && Boolean(onUpdateProgress);
 
-  const handleBlurOrEnter = () => {
+  const commitChange = () => {
     setIsEditing(false);
-    if (onUpdateProgress && numVal !== progress) {
+    if (editable && numVal !== progress) {
       onUpdateProgress(numVal);
     }
   };
 
   return (
-    <div className="flex items-center gap-3 w-full min-w-[120px]">
-      <div className="flex-1 h-2 overflow-hidden rounded-full bg-slate-100 shadow-inner">
+    <div className="flex w-full min-w-[110px] items-center gap-2.5">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--dn-bg-muted)]">
         <div
-          className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
           style={{ width: `${numVal}%` }}
         />
       </div>
 
-      {isEditing ? (
+      {isEditing && editable ? (
         <input
           type="number"
           min="0"
           max="100"
+          aria-label="Edit task progress percentage"
           value={val}
           onChange={(e) => setVal(e.target.value)}
-          onBlur={handleBlurOrEnter}
-          onKeyDown={(e) => e.key === 'Enter' && handleBlurOrEnter()}
+          onBlur={commitChange}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitChange();
+            if (e.key === 'Escape') {
+              setVal(progress);
+              setIsEditing(false);
+            }
+          }}
           autoFocus
-          className="w-12 h-6 text-center text-xs font-bold text-slate-700 rounded border border-primary-400 bg-white outline-none ring-2 ring-primary-100"
+          className="h-6 w-12 rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-focus)] bg-[var(--dn-bg-surface)] text-center font-mono text-[11px] font-semibold text-[var(--dn-text-primary)] outline-none"
         />
-      ) : (
+      ) : editable ? (
         <button
           type="button"
           onClick={() => {
-            if (onUpdateProgress) {
-              setVal(progress);
-              setIsEditing(true);
-            }
+            setVal(progress);
+            setIsEditing(true);
           }}
-          title={onUpdateProgress ? "Click to edit progress" : ""}
-          className="shrink-0 text-[11px] font-bold text-slate-600 w-10 text-right hover:text-primary-600 transition"
+          title="Click to edit progress"
+          className="w-9 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-[var(--dn-text-secondary)] transition-colors hover:text-[var(--dn-brand-primary-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
         >
           {progress}%
         </button>
+      ) : (
+        <span className="w-9 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-[var(--dn-text-muted)]">
+          {progress}%
+        </span>
       )}
     </div>
   );

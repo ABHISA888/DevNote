@@ -1,129 +1,172 @@
+import { Calendar, CheckCircle2, Circle, Pencil, Trash2 } from 'lucide-react';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import AssignedUsers from './AssignedUsers';
 import TaskProgressBar from './TaskProgressBar';
-import { Pencil, Trash2, Calendar, CheckCircle2, Circle } from 'lucide-react';
+import { formatTaskDueDate, isTaskOverdue, normalizeTaskStatus } from './taskUtils';
 
-/**
- * 🎓 TEACHING MOMENT: TaskRow Workflow & Read-Only Status Isolation
- * 
- * 1. Read-Only Status Badges: Direct inline status dropdowns are removed from table rows to prevent accidental state changes.
- *    Status transitions are deliberate actions that belong inside the Edit Task modal.
- * 2. Task Details View Trigger: Clicking anywhere on the row (excluding action buttons) opens the Task Details modal.
- * 3. Event Bubbling Control: Action buttons (Edit, Delete, Progress updates) explicitly invoke `e.stopPropagation()`.
- * 4. Multi-Assignee Avatars: Stacked GitHub avatars display assigned collaborators with hover details.
- */
-export default function TaskRow({ task, onSelectTask, onEdit, onDelete, onUpdateProgress }) {
+export default function TaskRow({
+  task,
+  showProject = true,
+  canEdit = true,
+  onSelectTask,
+  onEdit,
+  onDelete,
+  onUpdateProgress,
+}) {
   const taskId = task._id || task.id;
   const title = task.title || task.name || 'Untitled Task';
   const projectName = task.project?.name || task.projectName || 'General';
-  const priority = task.priority || 'Medium';
-  const status = task.status || 'Todo';
-  const formattedDueDate = task.dueDate
-    ? new Date(task.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : 'No due date';
-
-  const progressVal = typeof task.progress === 'number' ? task.progress : (status === 'Completed' ? 100 : 0);
-
-  const handleRowClick = () => {
-    if (onSelectTask) {
-      onSelectTask(task);
-    }
-  };
+  const canonicalStatus = normalizeTaskStatus(task.status);
+  const overdue = isTaskOverdue(task);
+  const labels = Array.isArray(task.labels) ? task.labels.filter(Boolean) : [];
+  const progressVal =
+    typeof task.progress === 'number'
+      ? task.progress
+      : canonicalStatus === 'Completed'
+      ? 100
+      : 0;
 
   return (
     <tr
-      onClick={handleRowClick}
-      className="group border-b border-gray-100 transition-colors hover:bg-primary-50/30 cursor-pointer"
+      onClick={() => onSelectTask?.(task)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onSelectTask?.(task);
+        }
+      }}
+      tabIndex={0}
+      className="group cursor-pointer border-b border-[var(--dn-border-subtle)] transition-colors hover:bg-[var(--dn-bg-elevated)]/60 focus-visible:bg-[var(--dn-bg-elevated)]/70 focus-visible:outline-none"
     >
-      {/* 1. Task Name */}
-      <td className="py-4 pl-6 pr-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 shrink-0 text-slate-400">
-            {status === 'Completed' ? (
-              <CheckCircle2 size={18} className="text-emerald-500 fill-emerald-50" />
+      {/* Task Name + Description + Labels */}
+      <td className="py-3.5 pl-5 pr-4">
+        <div className="flex items-start gap-2.5">
+          <div className="mt-0.5 shrink-0 text-[var(--dn-text-muted)]">
+            {canonicalStatus === 'Completed' ? (
+              <CheckCircle2 size={16} className="text-[var(--dn-status-success)]" aria-hidden="true" />
             ) : (
-              <Circle size={18} strokeWidth={1.5} />
+              <Circle size={16} strokeWidth={1.6} aria-hidden="true" />
             )}
           </div>
-          <div>
-            <p className="text-sm font-semibold text-slate-800 hover:text-primary-600 transition">{title}</p>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-[var(--dn-text-primary)] transition-colors group-hover:text-[var(--dn-brand-primary-text)]">
+              {title}
+            </p>
             {task.description && (
-              <p className="mt-0.5 text-xs text-slate-400 line-clamp-1">{task.description}</p>
+              <p className="mt-0.5 line-clamp-1 text-xs text-[var(--dn-text-muted)]">
+                {task.description}
+              </p>
+            )}
+            {labels.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {labels.slice(0, 3).map((lbl) => (
+                  <span
+                    key={lbl}
+                    className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--dn-text-muted)]"
+                  >
+                    {lbl}
+                  </span>
+                ))}
+                {labels.length > 3 && (
+                  <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">
+                    +{labels.length - 3}
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>
       </td>
 
-      {/* 2. Project */}
-      <td className="px-4 py-4">
-        <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-          {projectName}
-        </span>
+      {/* Project */}
+      {showProject && (
+        <td className="px-4 py-3.5">
+          <span className="inline-flex max-w-[140px] truncate rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--dn-text-secondary)]">
+            {projectName}
+          </span>
+        </td>
+      )}
+
+      {/* Priority */}
+      <td className="px-4 py-3.5">
+        <PriorityBadge priority={task.priority} />
       </td>
 
-      {/* 3. Priority */}
-      <td className="px-4 py-4">
-        <PriorityBadge priority={priority} />
+      {/* Status */}
+      <td className="px-4 py-3.5">
+        <StatusBadge status={task.status} />
       </td>
 
-      {/* 4. Status (Read-Only Badge) */}
-      <td className="px-4 py-4">
-        <StatusBadge status={status} />
-      </td>
-
-      {/* 5. Due Date */}
-      <td className="px-4 py-4">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-          <Calendar size={13} className="text-slate-400 shrink-0" />
-          <span>{formattedDueDate}</span>
+      {/* Due Date */}
+      <td className="whitespace-nowrap px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] ${
+              overdue
+                ? 'font-semibold text-[var(--dn-status-danger)]'
+                : 'text-[var(--dn-text-secondary)]'
+            }`}
+          >
+            <Calendar size={12} aria-hidden="true" />
+            <span>{formatTaskDueDate(task.dueDate)}</span>
+          </span>
+          {overdue && (
+            <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-status-danger-border)] bg-[var(--dn-status-danger-bg)] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-[var(--dn-status-danger)]">
+              Overdue
+            </span>
+          )}
         </div>
       </td>
 
-      {/* 6. Assigned Users (Stacked Avatars) */}
-      <td className="px-4 py-4">
-        <AssignedUsers
-          githubUsername={task.githubUsername}
-          githubAvatar={task.githubAvatar}
-          githubProfile={task.githubProfile}
-          assignees={task.assignees || (task.assignedTo ? [task.assignedTo] : [])}
-        />
+      {/* Assignees */}
+      <td className="px-4 py-3.5">
+        <AssignedUsers task={task} />
       </td>
 
-      {/* 7. Progress */}
-      <td className="px-4 py-4 w-[16%]" onClick={(e) => e.stopPropagation()}>
+      {/* Progress */}
+      <td className="w-[15%] px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
         <TaskProgressBar
           progress={progressVal}
-          onUpdateProgress={(newProg) => onUpdateProgress && onUpdateProgress(taskId, newProg)}
+          readOnly={!canEdit}
+          onUpdateProgress={
+            canEdit ? (newProg) => onUpdateProgress?.(taskId, newProg) : undefined
+          }
         />
       </td>
 
-      {/* 8. Actions */}
-      <td className="py-4 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-end gap-1.5 opacity-90 transition">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onEdit) onEdit(task);
-            }}
-            title="Edit Task"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-primary-600 transition"
-          >
-            <Pencil size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (onDelete) onDelete(taskId);
-            }}
-            title="Delete Task"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
+      {/* Actions */}
+      <td className="py-3.5 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
+        {canEdit ? (
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit?.(task);
+              }}
+              aria-label={`Edit task ${title}`}
+              title="Edit Task"
+              className="rounded-[var(--dn-radius-md)] p-1.5 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-brand-primary-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+            >
+              <Pencil size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete?.(task);
+              }}
+              aria-label={`Delete task ${title}`}
+              title="Delete Task"
+              className="rounded-[var(--dn-radius-md)] p-1.5 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-status-danger-bg)] hover:text-[var(--dn-status-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-status-danger)]"
+            >
+              <Trash2 size={14} aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <span className="font-mono text-[10px] text-[var(--dn-text-muted)]">View only</span>
+        )}
       </td>
     </tr>
   );

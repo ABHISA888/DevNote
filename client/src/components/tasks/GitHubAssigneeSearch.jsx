@@ -3,22 +3,18 @@ import { Search, X, ExternalLink } from 'lucide-react';
 import axios from 'axios';
 
 /**
- * 🎓 TEACHING MOMENT: Reusable GitHub Assignee Search & Management
- * 
- * Extracting GitHub user search into a dedicated component avoids duplicating
- * search, debouncing, and selection logic across CreateTaskModal and EditTaskModal.
- * 
- * UX Highlights:
- * - Live debounced search against GitHub Search API with local server proxy fallback.
- * - Multi-assignee pill rendering with avatar, @username, profile link, and quick removal.
- * - Prevents adding duplicate assignees.
+ * Reusable GitHub Assignee Search & Multi-Assignee Management.
+ * Uses authenticated backend GitHub search proxy first with public GitHub API fallback.
  */
-export default function GitHubAssigneeSearch({ assignees = [], onAddAssignee, onRemoveAssignee }) {
+export default function GitHubAssigneeSearch({
+  assignees = [],
+  onAddAssignee,
+  onRemoveAssignee,
+}) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  // Debounced search for GitHub users
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.trim().length < 2) {
       setSearchResults([]);
@@ -30,13 +26,11 @@ export default function GitHubAssigneeSearch({ assignees = [], onAddAssignee, on
       try {
         let items = [];
         try {
-          // Use authenticated backend server proxy first (includes GITHUB_TOKEN header)
           const res = await axios.get(
             `/api/projects/github/search?q=${encodeURIComponent(searchQuery.trim())}`
           );
           items = res.data?.items || [];
         } catch {
-          // Fallback to direct GitHub Search API
           const res = await axios.get(
             `https://api.github.com/search/users?q=${encodeURIComponent(searchQuery.trim())}`
           );
@@ -57,23 +51,30 @@ export default function GitHubAssigneeSearch({ assignees = [], onAddAssignee, on
     const username = user.login || user.username || user.githubUsername;
     if (!username) return;
 
-    // Check if user is already assigned
     const exists = assignees.some((a) => {
       const u = a.githubUsername || a.username || a.login || '';
       return u.toLowerCase() === username.toLowerCase();
     });
 
     if (!exists) {
-      const avatar = user.avatar_url || user.avatar || user.githubAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`;
-      const profile = user.html_url || user.profile || user.githubProfile || `https://github.com/${username}`;
+      const avatar =
+        user.avatar_url ||
+        user.avatar ||
+        user.githubAvatar ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(username)}`;
+      const profile =
+        user.html_url ||
+        user.profile ||
+        user.githubProfile ||
+        `https://github.com/${encodeURIComponent(username)}`;
 
       onAddAssignee({
         githubUsername: username,
         githubAvatar: avatar,
         githubProfile: profile,
-        username: username,
-        avatar: avatar,
-        profile: profile,
+        username,
+        avatar,
+        profile,
       });
     }
 
@@ -82,53 +83,67 @@ export default function GitHubAssigneeSearch({ assignees = [], onAddAssignee, on
   };
 
   return (
-    <div className="space-y-3">
-      <label className="block text-xs font-bold text-slate-700">
-        GitHub Assignees (Multi-Assignee)
+    <div className="space-y-2.5">
+      <label
+        htmlFor="task-github-assignee-search"
+        className="block text-xs font-medium text-[var(--dn-text-secondary)]"
+      >
+        GitHub Assignees
       </label>
 
-      {/* Selected Assignees List */}
       {assignees.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5">
+        <div className="flex flex-wrap items-center gap-2 rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] p-2.5">
           {assignees.map((user, idx) => {
-            const username = user.username || user.login || 'User';
-            const avatar = user.avatar || user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`;
-            const profile = user.profile || user.html_url || `https://github.com/${username}`;
+            const username = user.githubUsername || user.username || user.login || 'User';
+            const avatar =
+              user.githubAvatar ||
+              user.avatar ||
+              user.avatar_url ||
+              `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(username)}`;
+            const profile =
+              user.githubProfile ||
+              user.profile ||
+              user.html_url ||
+              `https://github.com/${encodeURIComponent(username)}`;
 
             return (
               <div
-                key={username + idx}
-                className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white py-1 pl-1.5 pr-2.5 shadow-sm"
+                key={`${username}-${idx}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] py-1 pl-1.5 pr-2"
               >
                 <img
                   src={avatar}
                   alt={username}
-                  className="h-6 w-6 rounded-full object-cover border border-slate-100"
+                  className="h-5 w-5 rounded-full border border-[var(--dn-border-subtle)] object-cover"
                   onError={(e) => {
                     e.target.onerror = null;
                     e.target.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(username)}`;
                   }}
                 />
-                <span className="text-xs font-bold text-slate-800">@{username}</span>
+                <span className="font-mono text-[11px] font-medium text-[var(--dn-text-primary)]">
+                  @{username}
+                </span>
                 {profile && (
                   <a
                     href={profile}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="text-slate-400 hover:text-primary-600 transition"
-                    title="View GitHub Profile"
+                    className="rounded p-0.5 text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-brand-primary-text)]"
+                    title={`View @${username} on GitHub`}
+                    aria-label={`View @${username} on GitHub`}
                   >
-                    <ExternalLink size={11} />
+                    <ExternalLink size={11} aria-hidden="true" />
                   </a>
                 )}
                 <button
                   type="button"
                   onClick={() => onRemoveAssignee(username)}
-                  className="ml-0.5 text-slate-400 hover:text-red-500 transition rounded-full p-0.5"
-                  title="Remove Assignee"
+                  className="rounded-full p-0.5 text-[var(--dn-text-muted)] transition-colors hover:bg-[var(--dn-status-danger-bg)] hover:text-[var(--dn-status-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
+                  title={`Remove @${username}`}
+                  aria-label={`Remove @${username}`}
                 >
-                  <X size={12} />
+                  <X size={12} aria-hidden="true" />
                 </button>
               </div>
             );
@@ -136,42 +151,51 @@ export default function GitHubAssigneeSearch({ assignees = [], onAddAssignee, on
         </div>
       )}
 
-      {/* Search Input Box */}
       <div className="relative">
         <input
+          id="task-github-assignee-search"
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search GitHub username to add assignee..."
-          className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 px-3 pr-9 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100"
+          placeholder="Search GitHub username (min 2 chars)..."
+          className="h-9 w-full rounded-[var(--dn-radius-md)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)] px-3 pr-9 text-xs font-medium text-[var(--dn-text-primary)] placeholder:text-[var(--dn-text-muted)] outline-none transition-colors focus:border-[var(--dn-border-focus)] focus:bg-[var(--dn-bg-surface)]"
         />
-        <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <Search
+          size={14}
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--dn-text-muted)]"
+        />
 
-        {/* Dropdown Results */}
         {searchQuery.trim().length >= 2 && (
-          <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-xl">
+          <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-[var(--dn-radius-lg)] border border-[var(--dn-border-default)] bg-[var(--dn-bg-surface)] p-1 shadow-[var(--dn-shadow-md)]">
             {isSearching ? (
-              <div className="p-3 text-center text-xs font-semibold text-slate-400">Searching GitHub...</div>
+              <div className="p-3 text-center text-xs text-[var(--dn-text-muted)]">
+                Searching GitHub...
+              </div>
             ) : searchResults.length === 0 ? (
-              <div className="p-3 text-center text-xs text-slate-400">No GitHub users found</div>
+              <div className="p-3 text-center text-xs text-[var(--dn-text-muted)]">
+                No GitHub users found
+              </div>
             ) : (
               searchResults.map((user) => (
                 <button
                   key={user.id || user.login}
                   type="button"
                   onClick={() => handleSelectUser(user)}
-                  className="flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-indigo-50 transition"
+                  className="flex w-full items-center gap-2.5 rounded-[var(--dn-radius-md)] p-2 text-left transition-colors hover:bg-[var(--dn-bg-elevated)] focus-visible:bg-[var(--dn-bg-elevated)] focus-visible:outline-none"
                 >
                   <img
                     src={user.avatar_url || user.avatar}
                     alt={user.login}
-                    className="h-6 w-6 rounded-full object-cover"
+                    className="h-6 w-6 rounded-full border border-[var(--dn-border-subtle)] object-cover"
                     onError={(e) => {
                       e.target.onerror = null;
                       e.target.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.login || 'user')}`;
                     }}
                   />
-                  <span className="text-xs font-bold text-slate-800">@{user.login}</span>
+                  <span className="font-mono text-xs font-medium text-[var(--dn-text-primary)]">
+                    @{user.login}
+                  </span>
                 </button>
               ))
             )}

@@ -602,6 +602,7 @@ export default function ProjectWorkspacePage() {
                     project={project}
                     initialTasks={projectTasks}
                     onTasksChange={setProjectTasks}
+                    canEdit={canEdit}
                   />
                 </motion.div>
               </div>
