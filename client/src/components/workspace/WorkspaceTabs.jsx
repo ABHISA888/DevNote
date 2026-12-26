@@ -2,7 +2,12 @@ import { motion } from 'motion/react';
 import { WORKSPACE_TABS } from '../../constants/workspaceData';
 import { DN_SPRING } from '../motion';
 
-export default function WorkspaceTabs({ activeTab, onTabChange, tasksCount = 0 }) {
+export default function WorkspaceTabs({
+  activeTab,
+  onTabChange,
+  tasksCount = 0,
+  notesHasPending = false,
+}) {
   const handleKeyDown = (e, index) => {
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -53,6 +58,13 @@ export default function WorkspaceTabs({ activeTab, onTabChange, tasksCount = 0 }
                   <span className="rounded-[var(--dn-radius-sm)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] px-1.5 py-px font-mono text-[10px] font-medium text-[var(--dn-text-secondary)]">
                     {tasksCount}
                   </span>
+                )}
+                {tab.id === 'notes' && notesHasPending && (
+                  <span
+                    title="Unsaved note changes"
+                    aria-label="Unsaved note changes"
+                    className="h-1.5 w-1.5 rounded-full bg-[var(--dn-status-warning)]"
+                  />
                 )}
               </span>
 

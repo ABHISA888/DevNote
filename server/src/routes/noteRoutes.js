@@ -3,8 +3,10 @@ const router = express.Router({ mergeParams: true });
 const {
   getNotes,
   createNote,
+  getProjectNoteById,
   updateNote,
-  deleteNote
+  toggleProjectNotePin,
+  deleteNote,
 } = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
 const { requireProjectRole } = require('../middleware/projectAccessMiddleware');
@@ -16,7 +18,10 @@ router.route('/')
   .post(requireProjectRole('Editor'), createNote);
 
 router.route('/:noteId')
-  .patch(updateNote)
-  .delete(deleteNote);
+  .get(requireProjectRole('Viewer'), getProjectNoteById)
+  .patch(requireProjectRole('Editor'), updateNote)
+  .delete(requireProjectRole('Editor'), deleteNote);
+
+router.patch('/:noteId/pin', requireProjectRole('Editor'), toggleProjectNotePin);
 
 module.exports = router;

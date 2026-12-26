@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CheckCircle2, GitCommit, Rocket, Settings } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
@@ -26,6 +26,8 @@ import TechnologyStackCard from '../../components/workspace/TechnologyStackCard'
 import TeamMembersCard from '../../components/workspace/TeamMembersCard';
 
 import NotesTab from '../../components/workspace/notes/NotesTab';
+import UnsavedNotesGuardModal from '../../components/workspace/notes/UnsavedNotesGuardModal';
+import { WORKSPACE_TABS } from '../../constants/workspaceData';
 import EnvironmentTab from '../../components/workspace/environment/EnvironmentTab';
 import ReadmeTab from '../../components/workspace/readme/ReadmeTab';
 import TasksTab from '../../components/workspace/tasks/TasksTab';
@@ -95,17 +97,272 @@ export default function ProjectWorkspacePage() {
   const [isEditProjectModalOpen, setIsEditProjectModalOpen] = useState(false);
   const [isDeleteProjectModalOpen, setIsDeleteProjectModalOpen] = useState(false);
 
+  // Stage 4A: Notes Tab & In-Workspace Navigation Protection
+  const notesRef = useRef(null);
+  const guardSessionRef = useRef(0);
+  const activeFlushTokenRef = useRef(0);
+  const discardRequestedRef = useRef(false);
+  const isFlushingRef = useRef(false);
+  const [pendingNotesInfo, setPendingNotesInfo] = useState({
+    hasPendingChanges: false,
+    pendingCount: 0,
+    pendingNotes: [],
+  });
+  const [pendingLeaveAction, setPendingLeaveAction] = useState(null);
+  const [isRetryingSave, setIsRetryingSave] = useState(false);
+  // Tracks per-note outcomes when the user confirms Discard while HTTP saves are active
+  const [inFlightDiscardTrackers, setInFlightDiscardTrackers] = useState([]);
+
   const comingSoonTab = COMING_SOON_TABS[activeTab];
 
-  const handleTabChange = useCallback((tabId) => {
-    setActiveTab(tabId);
-    setVisitedTabs((prev) => {
-      if (prev.has(tabId)) return prev;
-      const next = new Set(prev);
-      next.add(tabId);
-      return next;
-    });
+  const executeNavigation = useCallback(
+    (action) => {
+      if (!action) return;
+      if (action.type === 'route') {
+        navigate(action.target);
+        return;
+      }
+      setActiveTab(action.target);
+      setVisitedTabs((prev) => {
+        if (prev.has(action.target)) return prev;
+        const next = new Set(prev);
+        next.add(action.target);
+        return next;
+      });
+    },
+    [navigate]
+  );
+
+  const requestProtectedNavigation = useCallback(
+    async (action) => {
+      if (!action) return;
+      if (action.type === 'tab' && action.target === activeTab) return;
+
+      const hasPending =
+        activeTab === 'notes' && Boolean(notesRef.current?.hasPendingChanges());
+
+      if (!hasPending) {
+        executeNavigation(action);
+        return;
+      }
+
+      if (isFlushingRef.current) return;
+      const session = ++guardSessionRef.current;
+      const flushToken = ++activeFlushTokenRef.current;
+      discardRequestedRef.current = false;
+      setInFlightDiscardTrackers([]);
+      isFlushingRef.current = true;
+      setIsRetryingSave(true);
+
+      try {
+        const flushed = await notesRef.current.flushAll();
+        if (guardSessionRef.current !== session) return;
+        if (flushed && !discardRequestedRef.current) {
+          guardSessionRef.current += 1;
+          setPendingLeaveAction(null);
+          executeNavigation(action);
+          return;
+        }
+        setPendingLeaveAction(action);
+      } finally {
+        if (activeFlushTokenRef.current === flushToken) {
+          isFlushingRef.current = false;
+          setIsRetryingSave(false);
+        }
+      }
+    },
+    [activeTab, executeNavigation]
+  );
+
+  const handleTabChange = useCallback(
+    (tabId) => {
+      const tabMeta = WORKSPACE_TABS.find((t) => t.id === tabId);
+      void requestProtectedNavigation({
+        type: 'tab',
+        target: tabId,
+        label: tabMeta ? `${tabMeta.label} tab` : 'another section',
+      });
+    },
+    [requestProtectedNavigation]
+  );
+
+  const handleRouteLeave = useCallback(
+    (path) => {
+      const label = path === '/dashboard' ? 'Command Dashboard' : 'All Projects Studio';
+      void requestProtectedNavigation({
+        type: 'route',
+        target: path,
+        label,
+      });
+    },
+    [requestProtectedNavigation]
+  );
+
+  const handleGuardRetry = useCallback(async () => {
+    if (!pendingLeaveAction || isFlushingRef.current) return;
+    const session = guardSessionRef.current;
+    const flushToken = ++activeFlushTokenRef.current;
+    discardRequestedRef.current = false;
+    setInFlightDiscardTrackers((prev) => prev.filter((t) => t.state === 'saved'));
+    isFlushingRef.current = true;
+    setIsRetryingSave(true);
+    try {
+      const flushed = await notesRef.current?.flushAll();
+      if (guardSessionRef.current !== session) return;
+      if (discardRequestedRef.current) return;
+      if (flushed) {
+        const action = pendingLeaveAction;
+        guardSessionRef.current += 1;
+        setPendingLeaveAction(null);
+        setInFlightDiscardTrackers([]);
+        executeNavigation(action);
+      }
+    } finally {
+      if (activeFlushTokenRef.current === flushToken) {
+        isFlushingRef.current = false;
+        setIsRetryingSave(false);
+      }
+    }
+  }, [pendingLeaveAction, executeNavigation]);
+
+  const handleGuardDiscard = useCallback(() => {
+    if (!pendingLeaveAction) return;
+    if (inFlightDiscardTrackers.some((t) => t.state === 'saving')) return;
+
+    const pendingSnapshot = new Map(
+      pendingNotesInfo.pendingNotes.map((n) => [String(n.noteId), n])
+    );
+
+    discardRequestedRef.current = true;
+    const result = notesRef.current?.discardAllPending() || {
+      discardedIds: [],
+      skippedInFlightIds: [],
+    };
+
+    const discardedSet = new Set(result.discardedIds.map(String));
+
+    if (result.skippedInFlightIds.length > 0) {
+      setInFlightDiscardTrackers((prev) => {
+        const nextById = new Map(
+          prev.filter((item) => !discardedSet.has(item.noteId)).map((item) => [item.noteId, item])
+        );
+        result.skippedInFlightIds.forEach((rawId) => {
+          const noteId = String(rawId);
+          const match = pendingSnapshot.get(noteId);
+          nextById.set(noteId, {
+            noteId,
+            title: match?.title || nextById.get(noteId)?.title || 'Untitled Note',
+            state: 'saving',
+            error: null,
+          });
+        });
+        return Array.from(nextById.values());
+      });
+      return;
+    }
+
+    // Remove newly discarded failed/unsaved notes while preserving any note that
+    // had already completed saving instead of being discarded in this dialog session.
+    const remainingTrackers = inFlightDiscardTrackers.filter(
+      (item) => !discardedSet.has(item.noteId)
+    );
+    if (remainingTrackers.length !== inFlightDiscardTrackers.length) {
+      setInFlightDiscardTrackers(remainingTrackers);
+    }
+
+    const hasSavedInsteadOfDiscarded = remainingTrackers.some((t) => t.state === 'saved');
+    if (hasSavedInsteadOfDiscarded || notesRef.current?.hasPendingChanges()) {
+      return;
+    }
+
+    const action = pendingLeaveAction;
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    isFlushingRef.current = false;
+    setIsRetryingSave(false);
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
+    executeNavigation(action);
+  }, [pendingLeaveAction, inFlightDiscardTrackers, pendingNotesInfo.pendingNotes, executeNavigation]);
+
+  const handleGuardContinue = useCallback(() => {
+    if (!pendingLeaveAction || isFlushingRef.current) return;
+    if (inFlightDiscardTrackers.some((t) => t.state === 'saving')) return;
+    if (notesRef.current?.hasPendingChanges()) return;
+
+    const action = pendingLeaveAction;
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
+    executeNavigation(action);
+  }, [pendingLeaveAction, inFlightDiscardTrackers, executeNavigation]);
+
+  const handleGuardStay = useCallback(() => {
+    guardSessionRef.current += 1;
+    activeFlushTokenRef.current += 1;
+    discardRequestedRef.current = false;
+    isFlushingRef.current = false;
+    setIsRetryingSave(false);
+    setPendingLeaveAction(null);
+    setInFlightDiscardTrackers([]);
   }, []);
+
+  // Track each skipped in-flight save independently until settled; never auto-navigate
+  // when a save completed instead of being discarded.
+  useEffect(() => {
+    if (!pendingLeaveAction || inFlightDiscardTrackers.length === 0) return;
+
+    const currentMap = new Map(
+      pendingNotesInfo.pendingNotes.map((n) => [String(n.noteId), n])
+    );
+
+    setInFlightDiscardTrackers((prev) => {
+      let changed = false;
+      const next = prev.map((tracker) => {
+        const match = currentMap.get(tracker.noteId);
+        if (match) {
+          const nextTitle = match.title || tracker.title;
+          const nextState =
+            match.status === 'saving'
+              ? 'saving'
+              : match.status === 'error'
+                ? 'error'
+                : 'unsaved';
+          const nextError =
+            match.status === 'error' ? match.error || 'Failed to save changes.' : null;
+          if (
+            tracker.title !== nextTitle ||
+            tracker.state !== nextState ||
+            tracker.error !== nextError
+          ) {
+            changed = true;
+            return { noteId: tracker.noteId, title: nextTitle, state: nextState, error: nextError };
+          }
+          return tracker;
+        }
+
+        if (tracker.state === 'saving') {
+          changed = true;
+          return { ...tracker, state: 'saved', error: null };
+        }
+        return tracker;
+      });
+      return changed ? next : prev;
+    });
+  }, [pendingLeaveAction, pendingNotesInfo, inFlightDiscardTrackers.length]);
+
+  const savingInFlightNotes = useMemo(
+    () => inFlightDiscardTrackers.filter((t) => t.state === 'saving'),
+    [inFlightDiscardTrackers]
+  );
+
+  const savedInFlightNotes = useMemo(
+    () => inFlightDiscardTrackers.filter((t) => t.state === 'saved'),
+    [inFlightDiscardTrackers]
+  );
 
   const fetchWorkspaceData = useCallback(async () => {
     if (!projectId) return;
@@ -478,6 +735,7 @@ export default function ProjectWorkspacePage() {
           projectName={project.name}
           activeTab={activeTab}
           onTabChange={handleTabChange}
+          onNavigateRoute={handleRouteLeave}
           onOpenMembers={() => setIsMembersModalOpen(true)}
         />
 
@@ -512,6 +770,7 @@ export default function ProjectWorkspacePage() {
               activeTab={activeTab}
               onTabChange={handleTabChange}
               tasksCount={totalTasks}
+              notesHasPending={pendingNotesInfo.hasPendingChanges}
             />
           </div>
 
@@ -621,7 +880,12 @@ export default function ProjectWorkspacePage() {
                   animate={{ opacity: activeTab === 'notes' ? 1 : 0, y: activeTab === 'notes' ? 0 : 6 }}
                   transition={{ duration: 0.18, ease: DN_EASE }}
                 >
-                  <NotesTab project={project} />
+                  <NotesTab
+                    ref={notesRef}
+                    project={project}
+                    canEdit={canEdit}
+                    onPendingStateChange={setPendingNotesInfo}
+                  />
                 </motion.div>
               </div>
             )}
@@ -723,6 +987,19 @@ export default function ProjectWorkspacePage() {
           projectName={project.name}
           onClose={() => setIsDeleteProjectModalOpen(false)}
           onConfirm={handleDeleteProject}
+        />
+
+        <UnsavedNotesGuardModal
+          isOpen={Boolean(pendingLeaveAction)}
+          pendingNotes={pendingNotesInfo.pendingNotes}
+          savedInFlightNotes={savedInFlightNotes}
+          savingInFlightNotes={savingInFlightNotes}
+          destinationLabel={pendingLeaveAction?.label || 'leave Notes'}
+          isRetrying={isRetryingSave}
+          onRetry={handleGuardRetry}
+          onDiscard={handleGuardDiscard}
+          onContinue={handleGuardContinue}
+          onStay={handleGuardStay}
         />
       </div>
     </MotionConfig>

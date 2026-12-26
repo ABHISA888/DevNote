@@ -19,6 +19,7 @@ const ROUTE_LABELS = {
 export default function TopNavbar({
   onOpenMobileMenu,
   onOpenCommandPalette,
+  onNavigate,
 }) {
   const { user, logout } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -47,9 +48,24 @@ export default function TopNavbar({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDropdownOpen]);
 
+  const runNav = (path, label) => {
+    if (onNavigate) {
+      onNavigate(path, label);
+    } else {
+      navigate(path);
+    }
+  };
+
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    const performLogout = async () => {
+      await logout();
+      navigate('/login');
+    };
+    if (onNavigate) {
+      onNavigate(performLogout, 'Sign Out');
+    } else {
+      await performLogout();
+    }
   };
 
   return (
@@ -136,7 +152,7 @@ export default function TopNavbar({
 
           <button
             type="button"
-            onClick={() => navigate('/notifications')}
+            onClick={() => runNav('/notifications', 'Notifications')}
             aria-label="Notifications"
             className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
           >
@@ -196,7 +212,7 @@ export default function TopNavbar({
                       role="menuitem"
                       onClick={() => {
                         setIsDropdownOpen(false);
-                        navigate('/profile');
+                        runNav('/profile', 'My Profile');
                       }}
                       className="flex w-full items-center gap-2 rounded-[var(--dn-radius-md)] px-2.5 py-2 text-left text-xs font-medium text-[var(--dn-text-secondary)] transition-colors hover:bg-[var(--dn-bg-elevated)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
                     >

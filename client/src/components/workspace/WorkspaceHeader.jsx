@@ -10,9 +10,11 @@ export default function WorkspaceHeader({
   projectName = 'Project',
   activeTab = 'overview',
   onTabChange,
+  onNavigateRoute,
   onOpenMembers,
 }) {
   const navigate = useNavigate();
+  const goToRoute = onNavigateRoute || navigate;
   const { resolvedTheme, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -56,15 +58,15 @@ export default function WorkspaceHeader({
       onOpenMembers
         ? { id: 'open-members', label: 'Manage Team & Invites', hint: 'Modal', action: onOpenMembers }
         : null,
-      { id: 'back-projects', label: 'All Projects Studio', hint: 'Route', action: () => navigate('/projects') },
-      { id: 'back-dashboard', label: 'Command Dashboard', hint: 'Route', action: () => navigate('/dashboard') },
+      { id: 'back-projects', label: 'All Projects Studio', hint: 'Route', action: () => goToRoute('/projects') },
+      { id: 'back-dashboard', label: 'Command Dashboard', hint: 'Route', action: () => goToRoute('/dashboard') },
     ].filter(Boolean);
 
     const all = [...tabItems, ...extra];
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter((item) => item.label.toLowerCase().includes(q));
-  }, [activeTab, navigate, onOpenMembers, onTabChange, query]);
+  }, [activeTab, goToRoute, onOpenMembers, onTabChange, query]);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between gap-3 border-b border-[var(--dn-border-subtle)] bg-[var(--dn-bg-canvas)]/90 px-4 backdrop-blur-md sm:px-6">
@@ -72,7 +74,7 @@ export default function WorkspaceHeader({
       <nav aria-label="Workspace breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs font-medium sm:text-sm">
         <button
           type="button"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => goToRoute('/dashboard')}
           className="hidden shrink-0 text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)] sm:inline-block"
         >
           DevNote
@@ -80,7 +82,7 @@ export default function WorkspaceHeader({
         <ChevronRight size={13} className="hidden shrink-0 text-[var(--dn-text-muted)] sm:inline-block" aria-hidden="true" />
         <button
           type="button"
-          onClick={() => navigate('/projects')}
+          onClick={() => goToRoute('/projects')}
           className="shrink-0 text-[var(--dn-text-muted)] transition-colors hover:text-[var(--dn-text-primary)]"
         >
           Projects

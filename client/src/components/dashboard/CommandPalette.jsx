@@ -21,6 +21,7 @@ export default function CommandPalette({
   onCreateProject,
   onImportGithub,
   onCreateTask,
+  onNavigate,
 }) {
   const navigate = useNavigate();
   const inputRef = useRef(null);
@@ -84,6 +85,14 @@ export default function CommandPalette({
       },
     ];
 
+    const goTo = (path, label) => {
+      if (onNavigate) {
+        onNavigate(path, label);
+      } else {
+        navigate(path);
+      }
+    };
+
     const destinations = [
       {
         id: 'nav-dashboard',
@@ -92,7 +101,7 @@ export default function CommandPalette({
         hint: 'Command Center overview',
         icon: LayoutDashboard,
         keywords: 'home overview command center',
-        run: () => navigate('/dashboard'),
+        run: () => goTo('/dashboard', 'Dashboard'),
       },
       {
         id: 'nav-projects',
@@ -101,7 +110,7 @@ export default function CommandPalette({
         hint: 'Browse all workspaces',
         icon: FolderGit2,
         keywords: 'workspaces repos list',
-        run: () => navigate('/projects'),
+        run: () => goTo('/projects', 'Projects'),
       },
       {
         id: 'nav-tasks',
@@ -110,7 +119,7 @@ export default function CommandPalette({
         hint: 'Global task queue',
         icon: CheckSquare,
         keywords: 'todos work queue board',
-        run: () => navigate('/tasks'),
+        run: () => goTo('/tasks', 'Tasks'),
       },
       {
         id: 'nav-notes',
@@ -119,7 +128,7 @@ export default function CommandPalette({
         hint: 'Technical notebooks',
         icon: FileText,
         keywords: 'markdown docs notes create note',
-        run: () => navigate('/notes'),
+        run: () => goTo('/notes', 'Notes'),
       },
       {
         id: 'nav-settings',
@@ -128,7 +137,7 @@ export default function CommandPalette({
         hint: 'Workspace & account preferences',
         icon: Settings,
         keywords: 'preferences theme account',
-        run: () => navigate('/settings'),
+        run: () => goTo('/settings', 'Settings'),
       },
     ];
 
@@ -142,12 +151,12 @@ export default function CommandPalette({
         hint: stack ? `${project.status || 'Todo'} · ${stack}` : project.status || 'Workspace',
         icon: FolderGit2,
         keywords: `${project.name || ''} ${project.status || ''} ${stack}`,
-        run: () => pid && navigate(`/project/${pid}`),
+        run: () => pid && goTo(`/project/${pid}`, project.name || 'Project Workspace'),
       };
     });
 
     return [...actions, ...destinations, ...workspaceItems];
-  }, [projects, navigate, onCreateProject, onImportGithub, onCreateTask]);
+  }, [projects, navigate, onCreateProject, onImportGithub, onCreateTask, onNavigate]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
