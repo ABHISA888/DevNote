@@ -47,11 +47,7 @@ export function ThemeProvider({ children, defaultTheme }) {
 
   useEffect(() => {
     try {
-      if (theme === 'system') {
-        localStorage.removeItem('theme');
-      } else {
-        localStorage.setItem('theme', theme);
-      }
+      localStorage.setItem('theme', theme);
     } catch {
       // Ignore storage access errors in restricted contexts
     }

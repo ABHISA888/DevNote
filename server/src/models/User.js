@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const {
+  USERNAME_REGEX,
+  MAX_NAME_LENGTH,
+  MAX_BIO_LENGTH,
+  normalizeUsername,
+  validateAndNormalizeGithub,
+} = require('../validators/authValidator');
 
 /**
  * 🎓 TEACHING MOMENT: User Schema Design
@@ -15,6 +22,40 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Name is required'],
       trim: true,
+      maxlength: [MAX_NAME_LENGTH, `Name cannot exceed ${MAX_NAME_LENGTH} characters`],
+    },
+    username: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true,
+      set: normalizeUsername,
+      validate: {
+        validator: function (val) {
+          return val === undefined || USERNAME_REGEX.test(val);
+        },
+        message:
+          'Username must be 3-30 characters and contain only letters, numbers, underscores, or hyphens',
+      },
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: [MAX_BIO_LENGTH, `Bio cannot exceed ${MAX_BIO_LENGTH} characters`],
+      default: '',
+    },
+    github: {
+      type: String,
+      trim: true,
+      default: '',
+      validate: {
+        validator: function (val) {
+          if (val === undefined || val === null || val === '') return true;
+          return validateAndNormalizeGithub(val).valid;
+        },
+        message: 'Please provide a valid GitHub username or https://github.com/username URL',
+      },
     },
     email: {
       type: String,

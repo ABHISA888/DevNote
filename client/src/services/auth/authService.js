@@ -30,6 +30,11 @@ export const authService = {
     return response.data; // e.g. { success: true, user }
   },
 
+  updateProfile: async (profileData) => {
+    const response = await api.patch('/auth/me', profileData);
+    return response.data; // e.g. { success: true, user }
+  },
+
   googleLogin: () => {
     window.location.href = `${import.meta.env.VITE_API_URL}/auth/google`;
   }

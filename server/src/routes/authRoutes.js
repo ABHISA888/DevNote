@@ -6,6 +6,7 @@ const {
   login,
   logout,
   getMe,
+  updateProfile,
   googleCallback
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
@@ -34,6 +35,7 @@ router.post('/register', register);
 router.post('/login', loginRateLimiter, login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
+router.patch('/me', protect, updateProfile);
 
 // Google OAuth Routes
 router.get(

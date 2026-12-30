@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
 const emailService = require('../services/emailService');
+const { validateProfileUpdatePayload } = require('../validators/authValidator');
 
 /**
  * @desc    Register a new user
@@ -174,6 +175,90 @@ exports.getMe = async (req, res, next) => {
   } catch (error) {
     console.error(`GetMe Error: ${error.message}`);
     next(error);
+  }
+};
+
+/**
+ * @desc    Update current authenticated user profile
+ * @route   PATCH /api/auth/me
+ * @access  Private
+ */
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const validation = validateProfileUpdatePayload(req.body);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.message,
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const { updates } = validation;
+
+    if (
+      Object.prototype.hasOwnProperty.call(updates, 'username') &&
+      updates.username !== undefined
+    ) {
+      const existingOwner = await User.findOne({
+        username: updates.username,
+        _id: { $ne: user._id },
+      }).select('_id');
+
+      if (existingOwner) {
+        return res.status(409).json({
+          success: false,
+          message: 'This username is already taken',
+        });
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(updates, 'name')) {
+      user.name = updates.name;
+    }
+    if (Object.prototype.hasOwnProperty.call(updates, 'username')) {
+      user.username = updates.username;
+    }
+    if (Object.prototype.hasOwnProperty.call(updates, 'bio')) {
+      user.bio = updates.bio;
+    }
+    if (Object.prototype.hasOwnProperty.call(updates, 'github')) {
+      user.github = updates.github;
+    }
+
+    await user.save();
+
+    const safeUser = user.toObject();
+    delete safeUser.password;
+
+    return res.status(200).json({
+      success: true,
+      user: safeUser,
+    });
+  } catch (error) {
+    if (error && error.code === 11000 && error.keyPattern && error.keyPattern.username) {
+      return res.status(409).json({
+        success: false,
+        message: 'This username is already taken',
+      });
+    }
+    if (error && error.name === 'ValidationError') {
+      const firstMsg =
+        Object.values(error.errors || {})[0]?.message || 'Validation failed';
+      return res.status(400).json({
+        success: false,
+        message: firstMsg,
+      });
+    }
+    console.error(`UpdateProfile Error: ${error.message}`);
+    return next(error);
   }
 };
 

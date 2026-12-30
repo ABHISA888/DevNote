@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DN_EASE, dropdownVariants } from '../motion';
+import { getNeutralInitialsAvatarUrl, getUserAvatarSrc } from '../../utils/avatar';
 
 const ROUTE_LABELS = {
   '/dashboard': 'Command Center',
@@ -29,11 +30,8 @@ export default function TopNavbar({
 
   const userName = user?.name || 'Developer';
   const userEmail = user?.email || '';
-  const userAvatar =
-    user?.avatar ||
-    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
-      userName
-    )}&backgroundColor=6741D9`;
+  const fallbackAvatar = getNeutralInitialsAvatarUrl(userName, userEmail);
+  const userAvatar = getUserAvatarSrc(user);
 
   const routeLabel =
     ROUTE_LABELS[location.pathname] ||
@@ -172,7 +170,15 @@ export default function TopNavbar({
               className="flex items-center gap-2 rounded-[var(--dn-radius-md)] border border-transparent px-1.5 py-1 transition-colors hover:bg-[var(--dn-bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
             >
               <div className="h-6 w-6 overflow-hidden rounded-full border border-[var(--dn-border-default)] bg-[var(--dn-bg-elevated)]">
-                <img src={userAvatar} alt={userName} className="h-full w-full object-cover" />
+                <img
+                  src={userAvatar}
+                  alt={userName}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = fallbackAvatar;
+                  }}
+                  className="h-full w-full object-cover"
+                />
               </div>
               <span className="hidden text-xs font-medium text-[var(--dn-text-primary)] sm:block">
                 {userName}
