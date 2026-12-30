@@ -95,6 +95,14 @@ export function AuthProvider({ children }) {
     return null;
   };
 
+  const updateProfile = async (profileData) => {
+    const result = await authService.updateProfile(profileData);
+    if (result?.success && result.user) {
+      setUser(result.user);
+    }
+    return result;
+  };
+
   const isAuthenticated = !!user;
 
   return (
@@ -107,6 +115,7 @@ export function AuthProvider({ children }) {
         register,
         googleLogin,
         getCurrentUser,
+        updateProfile,
         isAuthenticated,
         setUser
       }}
