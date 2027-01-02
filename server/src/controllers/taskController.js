@@ -2,6 +2,14 @@ const Task = require('../models/Task');
 const Project = require('../models/Project');
 const mongoose = require('mongoose');
 const { checkProjectAccess, getAuthorizedProjectIds } = require('../utils/roleHelper');
+const {
+  notifyTaskAssigned,
+  notifyTaskStatusChanged,
+  resolveAuthorizedAssigneeUserIds,
+} = require('../services/notificationService');
+
+let notificationTransitionCounter = 0;
+const nextTransitionToken = () => `${Date.now()}-${++notificationTransitionCounter}`;
 
 const ALLOWED_TASK_UPDATE_FIELDS = [
   'title',
@@ -356,6 +364,26 @@ exports.createTask = async (req, res, next) => {
     const populatedTask = await Task.findById(savedTask._id).populate('project', 'name themeColor category').lean();
     const normalizedTask = normalizeTaskAssignees(populatedTask || (savedTask.toObject ? savedTask.toObject() : savedTask));
 
+    // Notify initial assignees safely (failure-isolated)
+    try {
+      const assignedGithubUsernames = Array.isArray(normalizedTask.assignees)
+        ? normalizedTask.assignees.map((a) => a.githubUsername).filter(Boolean)
+        : [];
+      const initialAssignedUserIds = savedTask.assignedTo ? [savedTask.assignedTo] : [];
+      if (initialAssignedUserIds.length > 0 || assignedGithubUsernames.length > 0) {
+        await notifyTaskAssigned({
+          actor: req.user,
+          project: parentProject,
+          task: savedTask,
+          assignedUserIds: initialAssignedUserIds,
+          assignedGithubUsernames,
+          deduplicationKey: `task_assigned:${savedTask._id}:create:${nextTransitionToken()}`,
+        });
+      }
+    } catch (notifyErr) {
+      console.error('Non-fatal notification error in createTask:', notifyErr.message);
+    }
+
     // 5. STAGE: API response
     console.log('5. STAGE - API response assignees:', normalizedTask.assignees);
 
@@ -588,6 +616,14 @@ exports.updateTask = async (req, res, next) => {
       });
     }
 
+    const previousStatus = task.status;
+    const previousAssignedTo = task.assignedTo ? task.assignedTo.toString() : null;
+    const previousGithubUsernames = new Set(
+      normalizeTaskAssignees(task.toObject ? task.toObject() : task)
+        .assignees.map((a) => (a.githubUsername || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
     // Validate enum fields if updated
     if (req.body.status !== undefined) {
       const validStatuses = ['Todo', 'In Progress', 'Review', 'Completed'];
@@ -668,6 +704,53 @@ exports.updateTask = async (req, res, next) => {
     const updatedTask = await task.save();
     console.log('Updated task assignees:', updatedTask.assignees);
     const normalizedTask = normalizeTaskAssignees(updatedTask.toObject ? updatedTask.toObject() : updatedTask);
+
+    // Emit persistent notifications without affecting task update success
+    try {
+      const transitionToken = nextTransitionToken();
+      const nextAssignedTo = updatedTask.assignedTo ? updatedTask.assignedTo.toString() : null;
+      const newlyAddedGithubUsernames = normalizedTask.assignees
+        .map((a) => (a.githubUsername || '').trim())
+        .filter((uname) => uname && !previousGithubUsernames.has(uname.toLowerCase()));
+
+      const hasNewAssignedTo = Boolean(nextAssignedTo && nextAssignedTo !== previousAssignedTo);
+      if (hasNewAssignedTo || newlyAddedGithubUsernames.length > 0) {
+        const previouslyAssignedIds = [];
+        if (previousAssignedTo) {
+          previouslyAssignedIds.push(previousAssignedTo);
+        }
+        if (previousGithubUsernames.size > 0) {
+          const prevGithubResolved = await resolveAuthorizedAssigneeUserIds(
+            parentProject._id,
+            Array.from(previousGithubUsernames)
+          );
+          previouslyAssignedIds.push(...prevGithubResolved);
+        }
+
+        await notifyTaskAssigned({
+          actor: req.user,
+          project: parentProject,
+          task: updatedTask,
+          assignedUserIds: hasNewAssignedTo ? [nextAssignedTo] : [],
+          assignedGithubUsernames: newlyAddedGithubUsernames,
+          excludeUserIds: previouslyAssignedIds,
+          deduplicationKey: `task_assigned:${updatedTask._id}:update:${transitionToken}`,
+        });
+      }
+
+      if (updatedTask.status !== previousStatus) {
+        await notifyTaskStatusChanged({
+          actor: req.user,
+          project: parentProject,
+          task: updatedTask,
+          previousStatus,
+          newStatus: updatedTask.status,
+          deduplicationKey: `task_status:${updatedTask._id}:${previousStatus}:${updatedTask.status}:${transitionToken}`,
+        });
+      }
+    } catch (notifyErr) {
+      console.error('Non-fatal notification error in updateTask:', notifyErr.message);
+    }
 
     return res.status(200).json({
       success: true,

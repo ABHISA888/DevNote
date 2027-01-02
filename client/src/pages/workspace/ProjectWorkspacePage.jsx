@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, GitCommit, Rocket, Settings } from 'lucide-react';
 import { motion, MotionConfig } from 'motion/react';
 import toast from 'react-hot-toast';
@@ -40,6 +40,8 @@ import DeleteProjectModal from '../../components/workspace/DeleteProjectModal';
 import { projectService } from '../../services/api/projectService';
 import { taskService } from '../../services/api/taskService';
 import { dashboardContainerVariants, dashboardSectionVariants, DN_EASE } from '../../components/motion';
+
+const VALID_WORKSPACE_TAB_IDS = new Set(WORKSPACE_TABS.map((t) => t.id));
 
 const COMING_SOON_TABS = {
   settings: {
@@ -84,9 +86,20 @@ export default function ProjectWorkspacePage() {
   const { user: currentUser } = useAuth();
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState('overview');
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['overview']));
+  const initialUrlTab = searchParams.get('tab');
+  const resolvedInitialTab = VALID_WORKSPACE_TAB_IDS.has(initialUrlTab)
+    ? initialUrlTab
+    : 'overview';
+  const deepLinkTaskId = searchParams.get('taskId') || null;
+
+  const [activeTab, setActiveTab] = useState(resolvedInitialTab);
+  const [visitedTabs, setVisitedTabs] = useState(() =>
+    resolvedInitialTab === 'overview'
+      ? new Set(['overview'])
+      : new Set(['overview', resolvedInitialTab])
+  );
   const [project, setProject] = useState(null);
   const [projectTasks, setProjectTasks] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
@@ -103,12 +116,17 @@ export default function ProjectWorkspacePage() {
   const activeFlushTokenRef = useRef(0);
   const discardRequestedRef = useRef(false);
   const isFlushingRef = useRef(false);
+  const expectedSearchRef = useRef(searchParams.toString());
+  const activeTabRef = useRef(resolvedInitialTab);
+  activeTabRef.current = activeTab;
   const [pendingNotesInfo, setPendingNotesInfo] = useState({
     hasPendingChanges: false,
     pendingCount: 0,
     pendingNotes: [],
   });
   const [pendingLeaveAction, setPendingLeaveAction] = useState(null);
+  const pendingLeaveActionRef = useRef(null);
+  pendingLeaveActionRef.current = pendingLeaveAction;
   const [isRetryingSave, setIsRetryingSave] = useState(false);
   // Tracks per-note outcomes when the user confirms Discard while HTTP saves are active
   const [inFlightDiscardTrackers, setInFlightDiscardTrackers] = useState([]);
@@ -129,9 +147,39 @@ export default function ProjectWorkspacePage() {
         next.add(action.target);
         return next;
       });
+      if (action.type === 'history_tab' && action.searchParams) {
+        const nextParams = new URLSearchParams(action.searchParams);
+        expectedSearchRef.current = nextParams.toString();
+        setSearchParams(nextParams, { replace: true });
+      } else {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (action.target === 'overview') {
+            next.delete('tab');
+          } else {
+            next.set('tab', action.target);
+          }
+          next.delete('taskId');
+          expectedSearchRef.current = next.toString();
+          return next;
+        });
+      }
     },
-    [navigate]
+    [navigate, setSearchParams]
   );
+
+  const handleClearDeepLinkTask = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        if (!prev.has('taskId')) return prev;
+        const next = new URLSearchParams(prev);
+        next.delete('taskId');
+        expectedSearchRef.current = next.toString();
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
 
   const requestProtectedNavigation = useCallback(
     async (action) => {
@@ -408,11 +456,73 @@ export default function ProjectWorkspacePage() {
     setLoading(false);
   }, [projectId]);
 
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+
   useEffect(() => {
-    setVisitedTabs(new Set(['overview']));
-    setActiveTab('overview');
+    const tabParam = searchParamsRef.current.get('tab');
+    const initialTab = VALID_WORKSPACE_TAB_IDS.has(tabParam) ? tabParam : 'overview';
+    expectedSearchRef.current = searchParamsRef.current.toString();
+    setVisitedTabs(
+      initialTab === 'overview'
+        ? new Set(['overview'])
+        : new Set(['overview', initialTab])
+    );
+    setActiveTab(initialTab);
     fetchWorkspaceData();
   }, [fetchWorkspaceData]);
+
+  // Keep activeTab in sync with URL searchParams (notification deep links & browser Back/Forward),
+  // routing external tab changes away from an unsaved Notes tab through the existing guard.
+  useEffect(() => {
+    const currentSearchStr = searchParams.toString();
+    const tabParam = searchParams.get('tab');
+    const targetTab = VALID_WORKSPACE_TAB_IDS.has(tabParam) ? tabParam : 'overview';
+
+    if (expectedSearchRef.current === currentSearchStr) {
+      setActiveTab((prev) => (prev === targetTab ? prev : targetTab));
+      setVisitedTabs((prev) => {
+        if (prev.has(targetTab)) return prev;
+        const next = new Set(prev);
+        next.add(targetTab);
+        return next;
+      });
+      return;
+    }
+
+    const currentTab = activeTabRef.current;
+    if (
+      currentTab === 'notes' &&
+      targetTab !== 'notes' &&
+      notesRef.current?.hasPendingChanges()
+    ) {
+      const requestedSearch = new URLSearchParams(searchParams);
+      const restoreNotesParams = new URLSearchParams();
+      restoreNotesParams.set('tab', 'notes');
+      expectedSearchRef.current = restoreNotesParams.toString();
+      setSearchParams(restoreNotesParams, { replace: true });
+
+      if (!pendingLeaveActionRef.current && !isFlushingRef.current) {
+        const tabMeta = WORKSPACE_TABS.find((t) => t.id === targetTab);
+        void requestProtectedNavigation({
+          type: 'history_tab',
+          target: targetTab,
+          searchParams: requestedSearch,
+          label: tabMeta ? `${tabMeta.label} tab` : 'another section',
+        });
+      }
+      return;
+    }
+
+    expectedSearchRef.current = currentSearchStr;
+    setActiveTab((prev) => (prev === targetTab ? prev : targetTab));
+    setVisitedTabs((prev) => {
+      if (prev.has(targetTab)) return prev;
+      const next = new Set(prev);
+      next.add(targetTab);
+      return next;
+    });
+  }, [searchParams, setSearchParams, requestProtectedNavigation]);
 
   const handleInviteMember = (newMember) => {
     setTeamMembers((prev) => [...prev, newMember]);
@@ -862,6 +972,8 @@ export default function ProjectWorkspacePage() {
                     initialTasks={projectTasks}
                     onTasksChange={setProjectTasks}
                     canEdit={canEdit}
+                    deepLinkTaskId={deepLinkTaskId}
+                    onClearDeepLinkTask={handleClearDeepLinkTask}
                   />
                 </motion.div>
               </div>

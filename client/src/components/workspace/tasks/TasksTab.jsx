@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Layers, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import TaskHeader from './TaskHeader';
@@ -34,6 +34,8 @@ export default function TasksTab({
   initialTasks = null,
   onTasksChange,
   canEdit = true,
+  deepLinkTaskId = null,
+  onClearDeepLinkTask,
 }) {
   const activeProjectId = project?._id || project?.id || null;
   const isGlobal = !activeProjectId;
@@ -138,6 +140,28 @@ export default function TasksTab({
         : null,
     [tasks, selectedTaskId]
   );
+
+  // Open task details drawer automatically when arriving via notification deep-link (?taskId=...)
+  const handledDeepLinkTaskRef = useRef(null);
+  useEffect(() => {
+    if (!deepLinkTaskId) {
+      handledDeepLinkTaskRef.current = null;
+      return;
+    }
+    if (loading) return;
+    if (handledDeepLinkTaskRef.current === deepLinkTaskId) return;
+
+    handledDeepLinkTaskRef.current = deepLinkTaskId;
+    const matched = tasks.find(
+      (t) => String(t._id || t.id) === String(deepLinkTaskId)
+    );
+    if (matched) {
+      setSelectedTaskId(matched._id || matched.id);
+    } else {
+      toast.error('The referenced task is no longer available.');
+      onClearDeepLinkTask?.();
+    }
+  }, [deepLinkTaskId, loading, tasks, onClearDeepLinkTask]);
 
   // Optimistic Workflow Stage Transition (Kanban drag-and-drop, keyboard select, or Details drawer)
   const handleMoveTaskStatus = useCallback(
@@ -548,7 +572,12 @@ export default function TasksTab({
         isOpen={Boolean(selectedTaskForDetails)}
         task={selectedTaskForDetails}
         canEdit={canEdit}
-        onClose={() => setSelectedTaskId(null)}
+        onClose={() => {
+          setSelectedTaskId(null);
+          if (deepLinkTaskId) {
+            onClearDeepLinkTask?.();
+          }
+        }}
         onEdit={handleEditTask}
         onDelete={handleRequestDelete}
         onMoveStatus={handleMoveTaskStatus}

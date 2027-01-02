@@ -4,6 +4,13 @@ const Project = require('../models/Project');
 const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
 const { checkProjectAccess } = require('../utils/roleHelper');
+const {
+  notifyTeamMemberAdded,
+  notifyTeamRoleChanged,
+} = require('../services/notificationService');
+
+let teamNotificationCounter = 0;
+const nextTeamTransitionToken = () => `${Date.now()}-${++teamNotificationCounter}`;
 
 /**
  * @desc    Search GitHub Users
@@ -212,6 +219,14 @@ exports.inviteTeamMember = async (req, res) => {
 
     const populated = await TeamMember.findById(member._id).populate('user', 'name email avatar');
 
+    await notifyTeamMemberAdded({
+      actor: req.user,
+      project,
+      member,
+      recipientId: user._id,
+      deduplicationKey: `team_added:${project._id}:${member._id}`,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Team member added successfully',
@@ -289,8 +304,20 @@ exports.updateTeamMemberRole = async (req, res) => {
       });
     }
 
+    const previousRole = member.role;
     member.role = role;
     await member.save();
+
+    if (previousRole !== role) {
+      await notifyTeamRoleChanged({
+        actor: req.user,
+        project,
+        member,
+        previousRole,
+        newRole: role,
+        deduplicationKey: `team_role:${project._id}:${member._id}:${previousRole}:${role}:${nextTeamTransitionToken()}`,
+      });
+    }
 
     const populated = await TeamMember.findById(member._id).populate('user', 'name email avatar');
 
