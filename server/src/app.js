@@ -9,6 +9,7 @@ const githubRoutes = require('./routes/github.routes');
 const noteRoutes = require('./routes/noteRoutes');
 const globalNoteRoutes = require('./routes/globalNoteRoutes');
 const envVarRoutes = require('./routes/envVarRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const taskRoutes = require('./routes/taskRoutes');
 
@@ -79,6 +80,7 @@ app.use('/api/projects/:projectId/notes', noteRoutes);
 app.use('/api/notes', globalNoteRoutes);
 app.use('/api/projects/:projectId/envvars', envVarRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/github', githubRoutes);
 
 // Workspace endpoints

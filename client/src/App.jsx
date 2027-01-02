@@ -2,6 +2,7 @@ import { Toaster } from 'react-hot-toast';
 import AppRoutes from './routes/AppRoutes';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { NotificationProvider } from './context/NotificationContext';
 
 /**
  * App.jsx — Root Application Shell
@@ -21,20 +22,22 @@ function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <div className="min-h-screen bg-white font-sans text-slate-900 antialiased selection:bg-primary-500 selection:text-white">
-          <AppRoutes />
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                background: '#ffffff',
-                color: '#334155',
-                border: '1px solid #e5e7eb',
-                fontSize: '0.875rem',
-              },
-            }}
-          />
-        </div>
+        <NotificationProvider>
+          <div className="min-h-screen bg-white font-sans text-slate-900 antialiased selection:bg-primary-500 selection:text-white">
+            <AppRoutes />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  background: '#ffffff',
+                  color: '#334155',
+                  border: '1px solid #e5e7eb',
+                  fontSize: '0.875rem',
+                },
+              }}
+            />
+          </div>
+        </NotificationProvider>
       </AuthProvider>
     </ThemeProvider>
   );

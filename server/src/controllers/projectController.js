@@ -5,6 +5,7 @@ const User = require('../models/User');
 const TeamMember = require('../models/TeamMember');
 const crypto = require('crypto');
 const { checkProjectAccess, getAuthorizedProjectIds } = require('../utils/roleHelper');
+const { notifyWorkspaceInviteJoined } = require('../services/notificationService');
 
 const ALLOWED_PROJECT_UPDATE_FIELDS = [
   'name',
@@ -1091,6 +1092,15 @@ exports.joinWorkspace = async (req, res, next) => {
       // successful, idempotent join rather than a server error.
       if (error.code !== 11000) throw error;
       membership = { upsertedCount: 0 };
+    }
+
+    if (membership && membership.upsertedCount > 0) {
+      const upsertedIdStr = membership.upsertedId ? membership.upsertedId.toString() : Date.now();
+      await notifyWorkspaceInviteJoined({
+        actor: req.user,
+        project,
+        deduplicationKey: `invite_joined:${project._id}:${req.user._id}:${upsertedIdStr}`,
+      });
     }
 
     return res.status(200).json({

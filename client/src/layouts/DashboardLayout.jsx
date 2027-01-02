@@ -9,6 +9,7 @@ import CreateProjectWizard from '../components/projects/wizard/CreateProjectWiza
 import CreateTaskModal from '../components/tasks/CreateTaskModal';
 import { modalBackdropVariants, PageTransition } from '../components/motion';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/useNotifications';
 import { projectService } from '../services/api/projectService';
 
 const WelcomeOnboarding = lazy(() => import('../components/onboarding/WelcomeOnboarding'));
@@ -23,6 +24,7 @@ export default function DashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { refreshUnreadCount } = useNotifications();
   const mainRef = useRef(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -84,6 +86,11 @@ export default function DashboardLayout() {
     setShellProjects(Array.isArray(list) ? list : []);
     setHasShellProjects(true);
   }, []);
+
+  // Refresh unread count when entering DashboardLayout (e.g., returning from /project/:id)
+  useEffect(() => {
+    void refreshUnreadCount();
+  }, [refreshUnreadCount]);
 
   // Reset mobile drawer, scroll container, and clear dashboard handlers off /dashboard
   useEffect(() => {

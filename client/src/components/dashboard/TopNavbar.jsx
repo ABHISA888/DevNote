@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { Search, Bell, Menu, LogOut, User, Sun, Moon } from 'lucide-react';
+import { Search, Menu, LogOut, User, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DN_EASE, dropdownVariants } from '../motion';
 import { getNeutralInitialsAvatarUrl, getUserAvatarSrc } from '../../utils/avatar';
+import NotificationBell from './NotificationBell';
 
 const ROUTE_LABELS = {
   '/dashboard': 'Command Center',
@@ -148,18 +149,7 @@ export default function TopNavbar({
             </AnimatePresence>
           </button>
 
-          <button
-            type="button"
-            onClick={() => runNav('/notifications', 'Notifications')}
-            aria-label="Notifications"
-            className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--dn-radius-md)] border border-[var(--dn-border-subtle)] bg-[var(--dn-bg-elevated)] text-[var(--dn-text-secondary)] transition-colors hover:border-[var(--dn-border-default)] hover:text-[var(--dn-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--dn-border-focus)]"
-          >
-            <Bell size={14} aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--dn-brand-primary)]"
-            />
-          </button>
+          <NotificationBell onNavigate={runNav} />
 
           <div className="relative">
             <button
